@@ -121,7 +121,7 @@ class ImageIndex:
 
     @classmethod
     def load(cls, data_dir: Path = DEFAULT_DATA_DIR) -> "ImageIndex":
-        embeddings = np.load(data_dir / "embeddings.npy")
+        embeddings = np.load(data_dir / "embeddings.npy").astype(np.float32)
         metadata = json.loads((data_dir / "metadata.json").read_text(encoding="utf-8"))
         return cls(embeddings, metadata)
 

@@ -60,7 +60,7 @@ def build_app() -> gr.Blocks:
         sketch_weight: float,
         category: str,
         top_k: int,
-    ) -> tuple[list[tuple[str, str]], str, list[dict]]:
+    ) -> tuple[list[tuple[str, str]], str, list[dict], str]:
         t0 = time.perf_counter()
         pairs: list[tuple[np.ndarray | None, float]] = []
         used: list[str] = []
@@ -85,6 +85,7 @@ def build_app() -> gr.Blocks:
                 [],
                 "Enter a text query, upload a reference image, or draw a sketch (with weight > 0).",
                 [],
+                "",
             )
 
         results = index.search(query_vec, top_k=int(top_k), category=category)
@@ -101,7 +102,12 @@ def build_app() -> gr.Blocks:
             f"**{len(results)} results** in **{elapsed_ms:.0f} ms** · "
             f"Modalities: {', '.join(used)} · Category: `{category}`"
         )
-        return gallery_items, status, result_meta
+        return (
+            gallery_items,
+            status,
+            result_meta,
+            "Click any result thumbnail above to inspect its metadata and source link.",
+        )
 
     def on_select_result(results_state: list[dict], evt: gr.SelectData) -> str:
         if not results_state or evt.index >= len(results_state):
@@ -219,12 +225,12 @@ def build_app() -> gr.Blocks:
         search_btn.click(
             fn=run_search,
             inputs=search_inputs,
-            outputs=[gallery, status_md, results_state],
+            outputs=[gallery, status_md, results_state, details_md],
         )
         text_input.submit(
             fn=run_search,
             inputs=search_inputs,
-            outputs=[gallery, status_md, results_state],
+            outputs=[gallery, status_md, results_state, details_md],
         )
         browse_btn.click(
             fn=browse_catalog,
