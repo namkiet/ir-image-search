@@ -1,0 +1,48 @@
+\section{Setup, Usage, and Disk Footprint}
+
+\subsection{Setup and Running}
+The project uses \texttt{uv} with Python 3.12 for reproducible, lightweight dependency management:
+\begin{lstlisting}[language=bash]
+# 1. Install dependencies (creates .venv with Python 3.12)
+uv sync
+
+# 2. Launch the Gradio web interface
+uv run python -m ir_search.app
+\end{lstlisting}
+Open \url{http://127.0.0.1:7860} in a browser. On the first search query, the quantized ONNX CLIP models ($\sim$150--170 MB) are downloaded and cached automatically in the local Hugging Face cache directory.
+
+To run the lightweight unit checks for normalization, image preprocessing, multimodal fusion, and ranking:
+\begin{lstlisting}[language=bash]
+uv run python tests/test_retrieval.py
+\end{lstlisting}
+
+To rebuild the embeddings index from Wikimedia Commons:
+\begin{lstlisting}[language=bash]
+uv run python scripts/build_index.py --per-category 20
+\end{lstlisting}
+
+\subsection{How to Use the Interface}
+\begin{enumerate}
+    \item On startup, the gallery displays an initial preview of the indexed catalog.
+    \item Enter a \textbf{Text Query} (or click one of the example queries), upload a \textbf{Reference Image}, or draw inside the \textbf{Sketch Canvas} tab.
+    \item Adjust the \textbf{Text}, \textbf{Image}, and \textbf{Sketch} weight sliders to control how strongly each modality influences the fused query vector.
+    \item Optionally select a \textbf{Category Filter} and \textbf{Top-K Results} count, then click \textbf{Search}.
+    \item Click any thumbnail in the result gallery to inspect its metadata, similarity score, and Wikimedia Commons link.
+\end{enumerate}
+
+\subsection{Storage Footprint}
+Using quantized ONNX models and an embeddings-only index substantially reduces disk usage compared with a PyTorch + bundled-images setup:
+\begin{table}[h]
+    \centering
+    \begin{tabular}{@{}lr@{}}
+        \toprule
+        Component & Approximate Size \\
+        \midrule
+        Python 3.12 virtual environment (\texttt{gradio}, \texttt{onnxruntime}, etc.) & $\sim$350--450 MB \\
+        Cached quantized ONNX CLIP weights (\texttt{Xenova/clip-vit-base-patch32}) & $\sim$150--170 MB \\
+        Precomputed index (\texttt{embeddings.npy} + \texttt{metadata.json}) & $< 1$ MB \\
+        Source submission ZIP (no \texttt{.venv/} or model cache) & $< 3$ MB \\
+        \bottomrule
+    \end{tabular}
+    \caption{Approximate storage footprint of the system.}
+\end{table}

@@ -1,0 +1,17 @@
+\section{Retrieval Core Attribution and AI Tools Disclosure}
+
+\subsection{Open-Source Retrieval Core and Data Sources}
+\begin{itemize}
+    \item \textbf{Model:} \texttt{Xenova/clip-vit-base-patch32} (quantized ONNX export of OpenAI's \texttt{clip-vit-base-patch32}).
+    \item \textbf{Inference Runtime:} \texttt{onnxruntime} (CPU Execution Provider).
+    \item \textbf{Tokenization \& Preprocessing:} \texttt{tokenizers}, \texttt{Pillow}, \texttt{NumPy}, and \texttt{huggingface\_hub}.
+    \item \textbf{User Interface:} \texttt{Gradio} (pure-Python web UI, \texttt{Sketchpad}, and \texttt{Gallery}).
+    \item \textbf{Image Catalog Source:} \href{https://commons.wikimedia.org}{Wikimedia Commons} public MediaWiki API (only metadata and thumbnail URLs are stored in the repository).
+\end{itemize}
+
+\subsection{AI Tools Disclosure}
+In accordance with the assignment policy, the following AI tool was used during development:
+\begin{itemize}
+    \item \textbf{Antigravity (Google DeepMind coding assistant):} Used to refine architecture trade-offs (disk footprint comparison, embeddings-only indexing, quantized ONNX selection), generate Python source code (\texttt{clip\_onnx.py}, \texttt{build\_index.py}, \texttt{app.py}, unit tests), draft this LaTeX report and documentation, test the live Gradio app in an integrated browser, and organize incremental GitHub commits.
+\end{itemize}
+No external paid or proprietary search API is used at query time; all query encoding and cosine-similarity ranking run locally.

@@ -1,0 +1,37 @@
+\section{Index Summary, Verification, and Sample Results}
+
+\subsection{Catalog Summary}
+The final precomputed index contains \textbf{216 verified Wikimedia Commons images} balanced evenly across 12 categories (18 images per category): \texttt{animals}, \texttt{architecture}, \texttt{art}, \texttt{cities}, \texttt{food}, \texttt{music}, \texttt{nature}, \texttt{objects}, \texttt{plants}, \texttt{science}, \texttt{sports}, and \texttt{vehicles}.
+
+\begin{itemize}
+    \item \texttt{data/embeddings.npy}: \textbf{432.1 KB} (\texttt{float32}, shape $216 \times 512$)
+    \item \texttt{data/metadata.json}: \textbf{128.3 KB} (total index size: \textbf{560.4 KB})
+    \item Raw bundled images: \textbf{0 KB} (thumbnails load over HTTPS at query time)
+\end{itemize}
+
+\subsection{Latency and Qualitative Retrieval Results}
+Running locally on CPU via ONNX Runtime, the first query incurs a one-time cold-start load ($\sim$1.6--2.2 s) to initialize the quantized CLIP sessions; subsequent warm queries execute in \textbf{9--23 ms}:
+
+\begin{table}[h]
+    \centering
+    \begin{tabular}{@{}lrl@{}}
+        \toprule
+        Query & Warm Latency & Top-1 Retrieved Result (Cosine Score) \\
+        \midrule
+        \emph{``sunset over the ocean''} & 11 ms & Sunset, Kuta, Bali, Indonesia (\texttt{0.2698}) \\
+        \emph{``spiral galaxy in space''} & 12 ms & Blackeyegalaxy (\texttt{0.3213}) \\
+        \emph{``japanese temple pagoda''} & 10 ms & Dafo Temple tower beside skyscraper (\texttt{0.2853}) \\
+        \emph{``cute cat portrait''} (\texttt{animals}) & 9 ms & Filtered within \texttt{animals} category \\
+        \bottomrule
+    \end{tabular}
+    \caption{Measured CPU latency and top retrieved matches from the 216-image index.}
+\end{table}
+
+\subsection{Browser Verification}
+All unit checks in \texttt{tests/test\_retrieval.py} pass. The live Gradio interface was verified end-to-end in an integrated browser at \url{http://127.0.0.1:7860}: the initial catalog gallery, text search, category filter, thumbnail selection details panel (showing title, category, cosine similarity, resolution, and Wikimedia Commons link), and the \textbf{Sketch Canvas} tab all rendered without errors.
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.92\linewidth]{figures/ui_screenshot.png}
+    \caption{Gradio multimodal image search interface verified in the integrated browser.}
+\end{figure}

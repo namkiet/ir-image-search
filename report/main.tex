@@ -1,0 +1,49 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{hyperref}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue!60!black,
+    urlcolor=blue!60!black,
+    citecolor=blue!60!black
+}
+
+\lstset{
+    basicstyle=\ttfamily\small,
+    backgroundcolor=\color{gray!10},
+    frame=single,
+    rulecolor=\color{gray!35},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title{\textbf{Interactive Multimodal Image Search Interface}\\[0.4em]
+\large Information Retrieval Assignment Report}
+\author{Trinh Vo Nam Kiet (Student ID: 24125013)\\
+APCS -- Term 7}
+\date{December 2026}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+This report describes the design, implementation, and usage of an interactive multimodal image retrieval system built with pure Python, Gradio, and a locally executed quantized ONNX CLIP ViT-B/32 model. Users can search a curated catalog of verified Wikimedia Commons images using free-form text, a reference image upload, a freehand sketch canvas, or any weighted combination of the three modalities. To minimize storage footprint, the system stores only L2-normalized 512-dimensional embeddings and verified HTTPS image URLs rather than bundling raw image files.
+\end{abstract}
+
+\input{content/01_overview}
+\input{content/02_architecture}
+\input{content/03_usage}
+\input{content/04_ai_and_tools}
+\input{content/05_results}
+
+\end{document}

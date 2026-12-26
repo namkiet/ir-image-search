@@ -1,0 +1,12 @@
+\section{System Overview}
+
+The goal of this assignment is to build an interactive interface that lets users submit queries and browse retrieved images or videos. Our system focuses on \textbf{image retrieval} and supports three complementary query modalities inside a single unified interface:
+
+\begin{itemize}
+    \item \textbf{Text query:} Natural-language descriptions (for example, \emph{``sunset over the ocean''} or \emph{``red sports car on road''}), plus clickable example chips for quick testing.
+    \item \textbf{Reference image upload:} Upload or paste any photo to retrieve visually and semantically similar images.
+    \item \textbf{Freehand sketch canvas:} Draw a simple colored sketch directly in the browser using Gradio's built-in \texttt{Sketchpad} tool.
+    \item \textbf{Combined multimodal query:} Combine text, reference image, and sketch simultaneously with adjustable per-modality weights ($w_{\text{text}}, w_{\text{image}}, w_{\text{sketch}} \in [0, 2]$).
+\end{itemize}
+
+For browsing and inspection, users can filter results by semantic category, adjust the number of returned results ($K \in [4, 24]$), browse the full indexed catalog without a query, and click any thumbnail to view its title, category, cosine similarity score, resolution, and Wikimedia Commons source link.

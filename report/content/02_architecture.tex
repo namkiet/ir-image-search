@@ -1,0 +1,29 @@
+\section{Architecture and Retrieval Core}
+
+\subsection{Quantized ONNX CLIP ViT-B/32}
+Instead of relying on a heavy PyTorch installation or a proprietary search API, the retrieval core uses the open-source \textbf{CLIP ViT-B/32} dual-encoder architecture exported as quantized (\texttt{int8}) ONNX models (\texttt{Xenova/clip-vit-base-patch32}) executed locally on CPU via \textbf{ONNX Runtime}:
+
+\begin{itemize}
+    \item \textbf{Text encoder:} Tokenized with Hugging Face \texttt{tokenizers} (max length 77, CLIP EOS/PAD token ID 49407), producing a 512-dimensional vector.
+    \item \textbf{Vision encoder:} Images (photos or sketches) are converted to RGB, resized (shorter side 224 px, bicubic), center-cropped to $224 \times 224$, normalized with CLIP channel mean/std, and projected into the same 512-dimensional space.
+    \item \textbf{Sketch handling:} Transparent sketch layers are composited onto a solid white background so dark strokes remain visible to CLIP; untouched blank canvases are detected by pixel standard deviation and ignored.
+\end{itemize}
+
+\subsection{Multimodal Query Fusion and Similarity Ranking}
+Each active modality embedding $\mathbf{e}_m$ is L2-normalized and combined via a weighted sum:
+\[
+    \mathbf{q} = \frac{\sum_{m \in M} w_m \, \hat{\mathbf{e}}_m}{\left\| \sum_{m \in M} w_m \, \hat{\mathbf{e}}_m \right\|_2}, \qquad M \subseteq \{\text{text}, \text{image}, \text{sketch}\}, \quad w_m > 0.
+\]
+Given the precomputed matrix $\mathbf{E} \in \mathbb{R}^{N \times 512}$ of L2-normalized catalog embeddings, cosine similarity for all indexed items is computed in one vectorized matrix-vector product:
+\[
+    \mathbf{s} = \mathbf{E}\mathbf{q}.
+\]
+Results are optionally filtered by category and sorted in descending order of cosine similarity to return the top-$K$ matches.
+
+\subsection{Embeddings-Only Index Strategy}
+Rather than bundling hundreds of JPEG files inside the repository and submission ZIP, the index stores \emph{only}:
+\begin{itemize}
+    \item \texttt{data/embeddings.npy}: \texttt{Float32} matrix of shape $(N, 512)$, L2-normalized.
+    \item \texttt{data/metadata.json}: Item titles, categories, resolutions, query seeds, and verified HTTPS thumbnail/page URLs from Wikimedia Commons.
+\end{itemize}
+During indexing (\texttt{scripts/build\_index.py}), every URL is fetched, verified as HTTP 200, decoded with Pillow, and encoded in memory before being discarded. Thumbnails load directly over HTTPS when a user browses results.
