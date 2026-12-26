@@ -9,7 +9,7 @@ import gradio as gr
 import numpy as np
 from PIL import Image
 
-from ir_search.clip_onnx import ClipOnnxEncoder, ImageIndex, MODEL_REPO, combine_embeddings
+from ir_search.clip_encoder import ClipEncoder, ImageIndex, MODEL_REPO, combine_embeddings
 
 EXAMPLE_QUERIES = [
     "sunset over the ocean",
@@ -47,7 +47,7 @@ def _extract_sketch_image(sketch: Any) -> Image.Image | None:
 
 
 def build_app() -> gr.Blocks:
-    encoder = ClipOnnxEncoder()
+    encoder = ClipEncoder()
     index = ImageIndex.load()
     categories = ["All", *index.categories]
 

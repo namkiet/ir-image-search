@@ -1,4 +1,4 @@
-"""Quantized ONNX CLIP ViT-B/32 encoder and cosine-similarity image index."""
+"""CLIP ViT-B/32 encoder (PyTorch + transformers, exact match with Kaggle) and cosine index."""
 
 from __future__ import annotations
 
@@ -7,13 +7,9 @@ from pathlib import Path
 from typing import Iterable
 
 import numpy as np
-from huggingface_hub import hf_hub_download
 from PIL import Image
 
-MODEL_REPO = "Xenova/clip-vit-base-patch32"
-CLIP_IMAGE_SIZE = 224
-CLIP_MEAN = np.array([0.48145466, 0.4578275, 0.40821073], dtype=np.float32)
-CLIP_STD = np.array([0.26862954, 0.26130258, 0.27577711], dtype=np.float32)
+MODEL_REPO = "openai/clip-vit-base-patch32"
 DEFAULT_DATA_DIR = Path(__file__).resolve().parents[2] / "data"
 
 
@@ -22,25 +18,6 @@ def l2_normalize(vec: np.ndarray) -> np.ndarray:
     arr = np.asarray(vec, dtype=np.float32)
     norms = np.linalg.norm(arr, axis=-1, keepdims=True)
     return arr / np.maximum(norms, 1e-12)
-
-
-def preprocess_image(image: Image.Image) -> np.ndarray:
-    """Resize, center-crop to 224x224, and normalize an image for CLIP."""
-    rgb = image.convert("RGB")
-    w, h = rgb.size
-    if w < h:
-        new_w, new_h = CLIP_IMAGE_SIZE, max(CLIP_IMAGE_SIZE, round(h * CLIP_IMAGE_SIZE / w))
-    else:
-        new_w, new_h = max(CLIP_IMAGE_SIZE, round(w * CLIP_IMAGE_SIZE / h)), CLIP_IMAGE_SIZE
-    resized = rgb.resize((new_w, new_h), Image.Resampling.BICUBIC)
-    left = (new_w - CLIP_IMAGE_SIZE) // 2
-    top = (new_h - CLIP_IMAGE_SIZE) // 2
-    cropped = resized.crop((left, top, left + CLIP_IMAGE_SIZE, top + CLIP_IMAGE_SIZE))
-
-    arr = np.asarray(cropped, dtype=np.float32) / 255.0
-    arr = (arr - CLIP_MEAN) / CLIP_STD
-    arr = np.transpose(arr, (2, 0, 1))
-    return np.expand_dims(arr, axis=0)
 
 
 def combine_embeddings(pairs: Iterable[tuple[np.ndarray | None, float]]) -> np.ndarray | None:
@@ -56,56 +33,46 @@ def combine_embeddings(pairs: Iterable[tuple[np.ndarray | None, float]]) -> np.n
     return l2_normalize(total)
 
 
-class ClipOnnxEncoder:
-    """Lazy-loading quantized ONNX CLIP encoder using CPU Execution Provider."""
+class ClipEncoder:
+    """Lazy-loading PyTorch CLIP encoder identical to the Kaggle offline indexer."""
 
     def __init__(self, repo_id: str = MODEL_REPO) -> None:
         self.repo_id = repo_id
-        self._text_session = None
-        self._vision_session = None
-        self._tokenizer = None
+        self._model = None
+        self._processor = None
+        self._device = "cpu"
 
     def _ensure_loaded(self) -> None:
-        if self._text_session is not None:
+        if self._model is not None:
             return
-        import onnxruntime as ort
-        from tokenizers import Tokenizer
+        import torch
+        from transformers import CLIPModel, CLIPProcessor
 
-        text_path = hf_hub_download(self.repo_id, "onnx/text_model_quantized.onnx")
-        vision_path = hf_hub_download(self.repo_id, "onnx/vision_model_quantized.onnx")
-        tok_path = hf_hub_download(self.repo_id, "tokenizer.json")
-
-        self._tokenizer = Tokenizer.from_file(tok_path)
-        self._tokenizer.enable_truncation(max_length=77)
-        self._tokenizer.enable_padding(length=77, pad_id=49407)
-
-        providers = ["CPUExecutionProvider"]
-        self._text_session = ort.InferenceSession(text_path, providers=providers)
-        self._vision_session = ort.InferenceSession(vision_path, providers=providers)
+        self._device = "cuda" if torch.cuda.is_available() else "cpu"
+        self._processor = CLIPProcessor.from_pretrained(self.repo_id)
+        self._model = CLIPModel.from_pretrained(self.repo_id).to(self._device).eval()
 
     def encode_text(self, text: str) -> np.ndarray:
         """Encode a single text query into a 512-d L2-normalized embedding."""
+        import torch
+
         self._ensure_loaded()
-        encoded = self._tokenizer.encode(text.strip())
-        input_ids = np.array([encoded.ids], dtype=np.int64)
-        feed = {"input_ids": input_ids}
-        input_names = {inp.name for inp in self._text_session.get_inputs()}
-        if "attention_mask" in input_names:
-            feed["attention_mask"] = np.array([encoded.attention_mask], dtype=np.int64)
-        outputs = self._text_session.run(None, feed)
-        out_names = [o.name for o in self._text_session.get_outputs()]
-        idx = out_names.index("text_embeds") if "text_embeds" in out_names else 0
-        return l2_normalize(outputs[idx][0])
+        inputs = self._processor(text=[text.strip()], return_tensors="pt", padding=True).to(
+            self._device
+        )
+        with torch.inference_mode():
+            feats = self._model.get_text_features(**inputs)
+        return l2_normalize(feats[0].float().cpu().numpy())
 
     def encode_image(self, image: Image.Image) -> np.ndarray:
         """Encode a PIL image (photo or sketch) into a 512-d L2-normalized embedding."""
+        import torch
+
         self._ensure_loaded()
-        pixel_values = preprocess_image(image)
-        input_name = self._vision_session.get_inputs()[0].name
-        outputs = self._vision_session.run(None, {input_name: pixel_values})
-        out_names = [o.name for o in self._vision_session.get_outputs()]
-        idx = out_names.index("image_embeds") if "image_embeds" in out_names else 0
-        return l2_normalize(outputs[idx][0])
+        inputs = self._processor(images=image.convert("RGB"), return_tensors="pt").to(self._device)
+        with torch.inference_mode():
+            feats = self._model.get_image_features(**inputs)
+        return l2_normalize(feats[0].float().cpu().numpy())
 
 
 class ImageIndex:

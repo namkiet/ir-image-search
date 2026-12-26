@@ -1,9 +1,8 @@
 """Lightweight unit/smoke checks for vector math, fusion, and search index."""
 
 import numpy as np
-from PIL import Image
 
-from ir_search.clip_onnx import ImageIndex, combine_embeddings, l2_normalize, preprocess_image
+from ir_search.clip_encoder import ImageIndex, combine_embeddings, l2_normalize
 
 
 def test_l2_normalize() -> None:
@@ -11,13 +10,6 @@ def test_l2_normalize() -> None:
     normed = l2_normalize(v)
     assert np.isclose(np.linalg.norm(normed), 1.0, atol=1e-6)
     assert np.allclose(normed, [0.6, 0.8], atol=1e-6)
-
-
-def test_preprocess_image_shape_and_dtype() -> None:
-    img = Image.new("RGB", (640, 480), color=(128, 64, 32))
-    tensor = preprocess_image(img)
-    assert tensor.shape == (1, 3, 224, 224)
-    assert tensor.dtype == np.float32
 
 
 def test_combine_embeddings() -> None:
@@ -55,7 +47,6 @@ def test_image_index_ranking_and_filter() -> None:
 
 if __name__ == "__main__":
     test_l2_normalize()
-    test_preprocess_image_shape_and_dtype()
     test_combine_embeddings()
     test_image_index_ranking_and_filter()
     print("All retrieval unit checks passed.")

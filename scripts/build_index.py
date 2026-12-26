@@ -17,7 +17,7 @@ import numpy as np
 import requests
 from PIL import Image
 
-from ir_search.clip_onnx import ClipOnnxEncoder, l2_normalize
+from ir_search.clip_encoder import ClipEncoder, l2_normalize
 
 COMMONS_API = "https://commons.wikimedia.org/w/api.php"
 USER_AGENT = "IR-Image-Search-Assignment/0.1 (APCS student project; contact: local)"
@@ -139,7 +139,7 @@ def build_index(output_dir: Path, per_category: int, resume: bool = True) -> Non
 
     session = requests.Session()
     session.headers.update({"User-Agent": USER_AGENT})
-    encoder = ClipOnnxEncoder()
+    encoder = ClipEncoder()
 
     for category, queries in CATEGORY_QUERIES.items():
         cat_count = counts.get(category, 0)
