@@ -11,7 +11,7 @@ dependencies = [
     "onnxruntime>=1.19",
     "pillow>=10.0",
     "requests>=2.31",
-    "tokenizers>=0.20",
+    "tokenizers>=0.20,<1.0",
 ]
 
 [build-system]
