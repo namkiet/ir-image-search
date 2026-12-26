@@ -24,7 +24,7 @@
 | :--- | :--- | :--- |
 | Media & Modalities | **Image search** with **Text + Reference Image upload + Sketch canvas** (combined weighted multimodal query) | Covers all core query types suggested by the assignment in a single unified vector space. |
 | Retrieval Core | **Quantized ONNX CLIP ViT-B/32** (`Xenova/clip-vit-base-patch32` via `onnxruntime`, `tokenizers`, `pillow`, `numpy`) | Real cross-modal text/image/sketch embeddings with cosine similarity; ~3x smaller than PyTorch CPU and avoids Python 3.14 wheel issues. |
-| Index Strategy | **Embeddings-only** (`data/embeddings.npy` + `data/metadata.json`) for ~200–300 verified public image URLs | Keeps repo and ZIP tiny (~500 KB index, no bundled JPEGs). Thumbnails load over HTTPS at browse time. |
+| Index Strategy | **Embeddings-only** (`data/embeddings.npy` + `data/metadata.json`) — ships with 216 verified Wikimedia Commons URLs (~560 KB), and supports drop-in **COCO `val2017` (5,000 URLs, ~5 MB float16)** built offline on Kaggle 2× T4 GPU via `scripts/kaggle_build_coco_index.py` | Keeps repo and ZIP tiny while enabling fast scale-up to thousands of images loaded over HTTPS at browse time. |
 | App Stack | **Gradio** pure-Python UI managed with **`uv`** (Python 3.12) | Single command to install and run, built-in `ImageEditor` sketchpad and `Gallery` result browser. |
 | Report | **LaTeX** (`report/main.tex` importing `report/content/*.tex`), compiled to `report/main.pdf` | Clean academic report format requested by the user. |
 | Version Control | Git + GitHub (`namkiet/ir-image-search`), **small incremental commits pushed step by step** | Clean development history for each component. |
