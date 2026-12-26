@@ -1,8 +1,7 @@
-"""Build embeddings-only CLIP ONNX index from verified Wikimedia Commons image URLs.
+"""Build (or resume) embeddings-only CLIP ONNX index from verified Wikimedia Commons URLs.
 
 Usage:
-    uv run python scripts/build_index.py
-    uv run python scripts/build_index.py --per-category 20
+    uv run python scripts/build_index.py --per-category 18
 """
 
 from __future__ import annotations
@@ -25,23 +24,23 @@ USER_AGENT = "IR-Image-Search-Assignment/0.1 (APCS student project; contact: loc
 ALLOWED_MIMES = {"image/jpeg", "image/png", "image/webp"}
 
 CATEGORY_QUERIES: dict[str, list[str]] = {
-    "animals": ["domestic cat", "golden retriever dog", "african elephant", "bengal tiger", "eagle flying", "horse portrait", "butterfly flower", "penguin"],
-    "nature": ["mountain lake landscape", "waterfall forest", "sahara desert dunes", "ocean sunset", "coral reef underwater", "autumn forest path", "northern lights"],
-    "architecture": ["eiffel tower paris", "taj mahal", "japanese temple pagoda", "modern skyscraper glass", "suspension bridge", "gothic cathedral interior"],
-    "food": ["neapolitan pizza", "sushi platter", "ramen bowl", "hamburger fries", "latte art coffee", "fresh fruit bowl", "chocolate cake"],
-    "vehicles": ["sports car red", "commercial airplane flying", "steam locomotive train", "sailboat ocean", "racing bicycle", "motorcycle road"],
-    "sports": ["soccer football match", "basketball court game", "tennis player", "alpine skiing", "ocean surfing wave", "marathon runner"],
-    "cities": ["tokyo night street", "venice canal gondola", "new york skyline", "london red bus", "santorini greece", "paris cafe street"],
-    "music": ["acoustic guitar", "grand piano keys", "violin instrument", "drum kit stage", "saxophone jazz", "headphones studio"],
-    "plants": ["sunflower field", "cherry blossom tree", "desert cactus", "bonsai tree", "red rose macro", "maple leaves autumn"],
-    "science": ["spiral galaxy hubble", "rocket launch space", "wind turbine farm", "solar panel array", "telescope observatory", "laboratory microscope"],
-    "objects": ["vintage camera lens", "mechanical wristwatch", "lighthouse coast", "hot air balloon", "old library books", "ceramic teapot"],
-    "art": ["van gogh painting", "marble sculpture", "street art mural", "origami paper crane", "stained glass window", "pottery vase"],
+    "animals": ["domestic cat", "golden retriever dog", "african elephant", "bengal tiger", "eagle flying"],
+    "nature": ["mountain lake landscape", "waterfall forest", "sahara desert dunes", "ocean sunset", "autumn forest path"],
+    "architecture": ["eiffel tower paris", "taj mahal", "japanese temple pagoda", "modern skyscraper glass", "suspension bridge"],
+    "food": ["neapolitan pizza", "sushi platter", "ramen bowl", "hamburger fries", "latte art coffee", "chocolate cake"],
+    "vehicles": ["sports car red", "commercial airplane flying", "steam locomotive train", "sailboat ocean", "racing bicycle"],
+    "sports": ["soccer football match", "basketball court game", "tennis player", "alpine skiing", "ocean surfing wave"],
+    "cities": ["tokyo night street", "venice canal gondola", "new york skyline", "london red bus", "santorini greece"],
+    "music": ["acoustic guitar", "grand piano keys", "violin instrument", "drum kit stage", "saxophone jazz"],
+    "plants": ["sunflower field", "cherry blossom tree", "desert cactus", "bonsai tree", "red rose macro"],
+    "science": ["spiral galaxy hubble", "rocket launch space", "wind turbine farm", "solar panel array", "telescope observatory"],
+    "objects": ["vintage camera lens", "mechanical wristwatch", "lighthouse coast", "hot air balloon", "old library books"],
+    "art": ["van gogh painting", "marble sculpture", "street art mural", "stained glass window", "pottery vase"],
 }
 
 
-def search_commons(session: requests.Session, query: str, limit: int = 8) -> list[dict]:
-    """Query Wikimedia Commons for bitmap photos with 640px thumbnails."""
+def search_commons(session: requests.Session, query: str, limit: int = 12) -> list[dict]:
+    """Query Wikimedia Commons for bitmap photos with 640px thumbnails (with 429 retry)."""
     params = {
         "action": "query",
         "format": "json",
@@ -53,8 +52,18 @@ def search_commons(session: requests.Session, query: str, limit: int = 8) -> lis
         "iiprop": "url|mime|size",
         "iiurlwidth": 640,
     }
-    resp = session.get(COMMONS_API, params=params, timeout=15)
-    resp.raise_for_status()
+    for attempt in range(3):
+        resp = session.get(COMMONS_API, params=params, timeout=15)
+        if resp.status_code == 429:
+            wait = 4 * (attempt + 1)
+            print(f"  rate-limited (429), sleeping {wait}s...")
+            time.sleep(wait)
+            continue
+        resp.raise_for_status()
+        break
+    else:
+        return []
+
     pages = resp.json().get("query", {}).get("pages", {})
     results: list[dict] = []
     for page in pages.values():
@@ -62,8 +71,7 @@ def search_commons(session: requests.Session, query: str, limit: int = 8) -> lis
         if not info_list:
             continue
         info = info_list[0]
-        mime = info.get("mime", "")
-        if mime not in ALLOWED_MIMES:
+        if info.get("mime", "") not in ALLOWED_MIMES:
             continue
         thumb_url = info.get("thumburl") or info.get("url")
         if not thumb_url or not thumb_url.startswith("https://"):
@@ -91,6 +99,9 @@ def download_image(session: requests.Session, url: str) -> Image.Image | None:
     """Download an image URL into memory and verify it decodes with Pillow."""
     try:
         resp = session.get(url, timeout=15)
+        if resp.status_code == 429:
+            time.sleep(3)
+            return None
         if resp.status_code != 200 or len(resp.content) < 2048:
             return None
         img = Image.open(io.BytesIO(resp.content))
@@ -100,24 +111,50 @@ def download_image(session: requests.Session, url: str) -> Image.Image | None:
         return None
 
 
-def build_index(output_dir: Path, per_category: int) -> None:
+def save_index(output_dir: Path, metadata: list[dict], embeddings: list[np.ndarray]) -> None:
+    emb_matrix = l2_normalize(np.vstack(embeddings).astype(np.float32))
+    np.save(output_dir / "embeddings.npy", emb_matrix)
+    (output_dir / "metadata.json").write_text(
+        json.dumps(metadata, indent=2, ensure_ascii=False), encoding="utf-8"
+    )
+
+
+def build_index(output_dir: Path, per_category: int, resume: bool = True) -> None:
     output_dir.mkdir(parents=True, exist_ok=True)
+    emb_path = output_dir / "embeddings.npy"
+    meta_path = output_dir / "metadata.json"
+
+    metadata: list[dict] = []
+    embeddings: list[np.ndarray] = []
+    if resume and emb_path.exists() and meta_path.exists():
+        metadata = json.loads(meta_path.read_text(encoding="utf-8"))
+        embeddings = list(np.load(emb_path))
+        print(f"Resuming from {len(metadata)} existing indexed images.")
+
+    seen_urls = {item["url"] for item in metadata}
+    counts: dict[str, int] = {}
+    for item in metadata:
+        cat = item.get("category", "")
+        counts[cat] = counts.get(cat, 0) + 1
+
     session = requests.Session()
     session.headers.update({"User-Agent": USER_AGENT})
     encoder = ClipOnnxEncoder()
 
-    metadata: list[dict] = []
-    embeddings: list[np.ndarray] = []
-    seen_urls: set[str] = set()
-
     for category, queries in CATEGORY_QUERIES.items():
-        cat_count = 0
-        print(f"[{category}] collecting up to {per_category} images...")
+        cat_count = counts.get(category, 0)
+        if cat_count >= per_category:
+            print(f"[{category}] already has {cat_count} images, skipping.")
+            continue
+
+        print(f"[{category}] collecting from {cat_count} to {per_category} images...")
+        added = 0
         for q in queries:
             if cat_count >= per_category:
                 break
+            time.sleep(0.6)
             try:
-                candidates = search_commons(session, q, limit=8)
+                candidates = search_commons(session, q, limit=12)
             except Exception as exc:
                 print(f"  WARN search failed for {q!r}: {exc}")
                 continue
@@ -143,21 +180,18 @@ def build_index(output_dir: Path, per_category: int) -> None:
                 metadata.append(item)
                 embeddings.append(vec)
                 cat_count += 1
-                time.sleep(0.05)
+                added += 1
+                time.sleep(0.15)
 
-        print(f"[{category}] indexed {cat_count} images (total: {len(metadata)})")
+        if added > 0:
+            save_index(output_dir, metadata, embeddings)
+        print(f"[{category}] now has {cat_count} images (total: {len(metadata)})")
 
     if not metadata:
         print("ERROR: No images indexed.", file=sys.stderr)
         sys.exit(1)
 
-    emb_matrix = l2_normalize(np.vstack(embeddings).astype(np.float32))
-    emb_path = output_dir / "embeddings.npy"
-    meta_path = output_dir / "metadata.json"
-
-    np.save(emb_path, emb_matrix)
-    meta_path.write_text(json.dumps(metadata, indent=2, ensure_ascii=False), encoding="utf-8")
-
+    save_index(output_dir, metadata, embeddings)
     print(
         f"Done! Saved {len(metadata)} embeddings to {emb_path} "
         f"({emb_path.stat().st_size / 1024:.1f} KB) and {meta_path} "
@@ -172,9 +206,10 @@ def main() -> None:
         type=Path,
         default=Path(__file__).resolve().parents[1] / "data",
     )
-    parser.add_argument("--per-category", type=int, default=20)
+    parser.add_argument("--per-category", type=int, default=18)
+    parser.add_argument("--no-resume", action="store_true")
     args = parser.parse_args()
-    build_index(args.output_dir, args.per_category)
+    build_index(args.output_dir, args.per_category, resume=not args.no_resume)
 
 
 if __name__ == "__main__":
