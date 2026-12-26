@@ -10,6 +10,7 @@ import numpy as np
 from PIL import Image
 
 MODEL_REPO = "openai/clip-vit-base-patch32"
+HF_INDEX_REPO = "namkiett/ir-coco-val2017-clip"
 DEFAULT_DATA_DIR = Path(__file__).resolve().parents[2] / "data"
 
 
@@ -87,9 +88,20 @@ class ImageIndex:
         self.metadata = metadata
 
     @classmethod
-    def load(cls, data_dir: Path = DEFAULT_DATA_DIR) -> "ImageIndex":
-        embeddings = np.load(data_dir / "embeddings.npy").astype(np.float32)
-        metadata = json.loads((data_dir / "metadata.json").read_text(encoding="utf-8"))
+    def load(
+        cls,
+        data_dir: Path = DEFAULT_DATA_DIR,
+        hf_repo: str = HF_INDEX_REPO,
+    ) -> "ImageIndex":
+        emb_path = data_dir / "embeddings.npy"
+        meta_path = data_dir / "metadata.json"
+        if not emb_path.exists() or not meta_path.exists():
+            from huggingface_hub import hf_hub_download
+
+            emb_path = Path(hf_hub_download(hf_repo, "embeddings.npy", repo_type="dataset"))
+            meta_path = Path(hf_hub_download(hf_repo, "metadata.json", repo_type="dataset"))
+        embeddings = np.load(emb_path).astype(np.float32)
+        metadata = json.loads(meta_path.read_text(encoding="utf-8"))
         return cls(embeddings, metadata)
 
     @property
