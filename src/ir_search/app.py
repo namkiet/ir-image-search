@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import io
 import time
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 import gradio as gr
 import numpy as np
+import requests
 from PIL import Image
 
 from ir_search.clip_encoder import (
@@ -49,6 +52,28 @@ def _extract_sketch_image(sketch: Any) -> Image.Image | None:
     if float(arr.std()) < 2.0:
         return None
     return rgb
+
+
+def _fetch_thumbnail(item: dict) -> Image.Image | str:
+    """Fetch a thumbnail server-side so HTTPS pages avoid mixed-content blocks on COCO HTTP."""
+    for candidate in (item["url"], (item.get("page_url") or "").replace("http://", "https://")):
+        if not candidate:
+            continue
+        try:
+            resp = requests.get(candidate, timeout=6)
+            if resp.status_code == 200 and len(resp.content) > 512:
+                return Image.open(io.BytesIO(resp.content)).convert("RGB")
+        except Exception:
+            continue
+    return item["url"]
+
+
+def _load_gallery_items(pairs: list[tuple[dict, str]]) -> list[tuple[Image.Image | str, str]]:
+    if not pairs:
+        return []
+    with ThreadPoolExecutor(max_workers=min(12, len(pairs))) as pool:
+        images = list(pool.map(lambda p: _fetch_thumbnail(p[0]), pairs))
+    return [(img, caption) for img, (_, caption) in zip(images, pairs)]
 
 
 def build_app() -> gr.Blocks:
@@ -114,10 +139,9 @@ def build_app() -> gr.Blocks:
 
         elapsed_ms = (time.perf_counter() - t0) * 1000.0
 
-        gallery_items = [
-            (item["url"], f"{score:.3f} · {item['title']}")
-            for item, score in results
-        ]
+        gallery_items = _load_gallery_items(
+            [(item, f"{score:.3f} · {item['title']}") for item, score in results]
+        )
         result_meta = [
             {**item, "score": round(score, 4), "score_mode": score_mode}
             for item, score in results
@@ -155,7 +179,9 @@ def build_app() -> gr.Blocks:
             for item in index.metadata
             if category == "All" or item.get("category") == category
         ][: int(top_k)]
-        gallery = [(item["url"], f"{item['category']} · {item['title']}") for item in items]
+        gallery = _load_gallery_items(
+            [(item, f"{item['category']} · {item['title']}") for item in items]
+        )
         status = (
             f"Showing **{len(items)}** indexed images (Category: `{category}`) · "
             f"Total catalog: **{len(index.metadata)}** URLs (embeddings-only index)"
