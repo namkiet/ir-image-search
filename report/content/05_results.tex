@@ -1,27 +1,29 @@
 \section{Benchmarks, Comparisons, and Verification}
 
-\subsection{Comparison of Zero-Training Sketch Retrieval Approaches}
-State-of-the-art learned zero-shot SBIR frameworks such as \textbf{Sketch\_LVM}~\cite{sain2023clip} and \textbf{ZSE-SBIR}~\cite{lin2023zsesbir} achieve strong mAP on \emph{Sketchy} and \emph{TU-Berlin} via prompt learning or cross-modal patch attention, but require training runs or external task-specific checkpoints. Excluding methods requiring training, Table~\ref{tab:sbir-compare} ranks the four zero-training SBIR candidates considered for our 5,000-image COCO \texttt{val2017} catalog.
+\subsection{Quantitative Benchmark of Zero-Training SBIR Methods}
+State-of-the-art learned zero-shot SBIR frameworks such as \textbf{Sketch\_LVM}~\cite{sain2023clip} and \textbf{ZSE-SBIR}~\cite{lin2023zsesbir} achieve strong mAP on \emph{Sketchy} and \emph{TU-Berlin}, but require training or task-specific checkpoints. We benchmarked all four \textbf{zero-training} candidates using \textbf{200 real human sketches} from Google \emph{Quick, Draw!} (10 classes $\times$ 20: \emph{cat, dog, bicycle, bus, airplane, clock, chair, cup, umbrella, banana}) against all \textbf{5,000 COCO \texttt{val2017} images}~\cite{lin2014coco} with COCO instance annotations on Colab Tesla T4.
 
 \begin{table}[H]
     \centering
     \small
-    \begin{tabularx}{\linewidth}{@{}c >{\raggedright\arraybackslash}p{3.5cm} >{\raggedright\arraybackslash}X c c c@{}}
+    \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}X r r r r r@{}}
         \toprule
-        Rank & Method & Core Mechanism & Shape Quality & CPU Time & Extra Size \\
+        Method & Hit@1 & P@10 & R@50 & mAP@100 & Extra Index \\
         \midrule
-        \textbf{1} & \textbf{DINOv2-small + Canny} \emph{(ours)} & Dense ViT on inverted edges + z-score CLIP & \textbf{Best} & \textbf{81 ms}* & +88 / +3.84 MB* \\
-        2 & Edge-Map CLIP (dual index) & Same CLIP on photo + Canny edge maps & Good & $\sim$15--25 ms & 0 / +5.12 MB \\
-        3 & Zero-shot CLIP (raw sketch) & Raw RGB sketch into photo CLIP encoder & Fair & $\sim$15 ms* & 0 / 0 MB \\
-        4 & Classical Edge + HOG (SHoG~\cite{eitz2011sbir}) & Canny edges + oriented gradient histograms & Weak--Fair & $\sim$5--10 ms & 0 / $\sim$2--4 MB \\
+        \textbf{Zero-shot CLIP (raw sketch vs.\ photo)} & 10.5\% & \textbf{12.0\%} & \textbf{3.1\%} & \textbf{3.73\%} & 0 MB \\
+        Edge-Map CLIP (CLIP on Canny edges) & \textbf{11.5\%} & 9.8\% & 2.7\% & 1.85\% & +5.12 MB \\
+        Edge + HOG (SHoG~\cite{eitz2011sbir}, 1764-d) & 6.0\% & 5.5\% & 1.4\% & 0.83\% & +17.64 MB \\
+        DINOv2-small + Canny \emph{(deployed)} & 8.0\% & 5.4\% & 1.7\% & 0.72\% & +3.84 MB* \\
         \bottomrule
     \end{tabularx}
-    \caption{Ranking of zero-training SBIR methods (*~measured directly; others are architectural estimates). Extra Size lists model / 5k index overhead.}
+    \caption{Measured zero-training SBIR benchmark: 200 \emph{Quick, Draw!} sketches $\times$ 5,000 COCO \texttt{val2017} images (*~plus 88.2~MB model weights; \texttt{fp16} index size; HOG avg.\ CPU query time: 3.09~ms).}
     \label{tab:sbir-compare}
 \end{table}
 
+\textbf{Key finding:} While DINOv2-small excels at aligned contour matching (clock example below), \textbf{zero-shot CLIP achieves 5.2$\times$ higher mAP@100 (3.73\% vs.\ 0.72\%)} and \textbf{2.2$\times$ higher P@10 (12.0\% vs.\ 5.4\%)} on isolated \emph{Quick, Draw!} doodles against cluttered COCO scenes, with zero extra storage. Canny background clutter overwhelms DINOv2's global \texttt{[CLS]} vector, whereas CLIP recognizes object semantics directly from line drawings. \emph{Edge-Map CLIP} leads Hit@1 (11.5\%); classical HOG yields the lowest Hit@1 (6.0\%) and largest index (17.64~MB).
+
 \subsection{Final System Benchmark (Measured)}
-Table~\ref{tab:final-bench} reports measured performance of the \textbf{final dual-backbone system} across all \textbf{5,000 COCO \texttt{val2017} images} on local CPU. Using the exact same PyTorch CLIP ViT-B/32 weights on Colab T4 and local CPU produced a \textbf{4-decimal-place exact score match} on \emph{``red sports car on road''} (\texttt{0.2806}, \texttt{0.2680}, \texttt{0.2593}); the DINOv2 edge index self-check matched index~0 at \texttt{1.0000}.
+Table~\ref{tab:final-bench} reports measured latency and storage of the \textbf{final deployed dual-backbone system} across all \textbf{5,000 COCO \texttt{val2017} images} on local CPU. Using identical PyTorch CLIP ViT-B/32 weights on Colab T4 and local CPU produced a \textbf{4-decimal-place exact score match} on \emph{``red sports car on road''} (\texttt{0.2806}, \texttt{0.2680}, \texttt{0.2593}); the DINOv2 edge index self-check matched index~0 at \texttt{1.0000}.
 
 \begin{table}[H]
     \centering
@@ -40,7 +42,7 @@ Table~\ref{tab:final-bench} reports measured performance of the \textbf{final du
 \end{table}
 
 \subsection{Qualitative Results and Integrated Browser Verification}
-All unit checks in \texttt{tests/test\_retrieval.py} pass (normalization, z-score standardization, tight-crop square sketch preprocessing, and multimodal fusion). Table~\ref{tab:samples} lists exact top-1 scores from our verified queries. On the \textbf{Sketch Canvas}, a freehand circle with two clock hands retrieved a round clock at rank~\#5 without any text; fusing with \emph{``wall clock''} promoted clocks to \textbf{9 of the top 12 results}. The live Hugging Face Space (\url{https://namkiett-ir-image-search.hf.space}) also passed verification with all 12 initial COCO thumbnails loading over HTTPS (\texttt{HTTP 200}), example queries removed, and the weights accordion collapsed.
+All unit checks in \texttt{tests/test\_retrieval.py} pass. Table~\ref{tab:samples} lists exact top-1 scores from verified queries. On the \textbf{Sketch Canvas}, a freehand circle with two clock hands retrieved a round clock at rank~\#5 without text; fusing with \emph{``wall clock''} promoted clocks to \textbf{9 of the top 12 results}. The live Hugging Face Space (\url{https://namkiett-ir-image-search.hf.space}) also passed verification with all 12 initial COCO thumbnails loading over HTTPS (\texttt{HTTP 200}), example queries removed, and the weights accordion collapsed.
 
 \begin{table}[H]
     \centering
@@ -62,6 +64,6 @@ All unit checks in \texttt{tests/test\_retrieval.py} pass (normalization, z-scor
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.63\linewidth]{figures/ui_screenshot.png}
+    \includegraphics[width=0.56\linewidth]{figures/ui_screenshot.png}
     \caption{Integrated browser test combining a freehand clock sketch with \emph{``wall clock''} via DINOv2 + CLIP z-score fusion (captured prior to hiding example chips and collapsing the weights accordion by default).}
 \end{figure}

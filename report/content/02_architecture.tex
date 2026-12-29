@@ -6,24 +6,24 @@ To combine strong semantic alignment with accurate sketch geometry without requi
 \begin{figure}[H]
     \centering
     \begin{tikzpicture}[
-        node distance=0.55cm and 0.65cm,
-        box/.style={rectangle, draw=black!65, rounded corners=3pt, fill=blue!6, align=center, font=\small, minimum height=0.82cm, inner sep=4pt},
-        idx/.style={rectangle, draw=black!65, rounded corners=3pt, fill=green!8, align=center, font=\small, minimum height=0.82cm, inner sep=4pt},
-        fuse/.style={rectangle, draw=black!75, rounded corners=3pt, fill=orange!12, align=center, font=\small\bfseries, minimum height=0.95cm, inner sep=5pt},
+        box/.style={rectangle, draw=black!65, rounded corners=3pt, fill=blue!6, align=center, font=\small, minimum height=0.88cm, inner sep=4pt},
+        idx/.style={rectangle, draw=black!65, rounded corners=3pt, fill=green!8, align=center, font=\small, minimum height=0.88cm, text width=2.8cm, inner sep=4pt},
+        zbox/.style={rectangle, draw=black!65, rounded corners=3pt, fill=blue!6, align=center, font=\small, minimum height=0.88cm, minimum width=1.45cm, inner sep=4pt},
+        fuse/.style={rectangle, draw=black!75, rounded corners=3pt, fill=orange!12, align=center, font=\small\bfseries, minimum height=2.45cm, text width=1.85cm, inner sep=4pt},
         arr/.style={-{Stealth[length=2.2mm]}, thick, draw=black!75}
     ]
-        \node[box] (textimg) {Text /\\Ref.\ Image};
-        \node[box, right=of textimg] (clip) {CLIP ViT-B/32\\(512-d)};
-        \node[idx, right=of clip] (eclip) {Cosine vs.\ $\mathbf{E}_{\text{clip}}$\\(5k $\times$ 512, fp16)};
-        \node[box, right=of eclip] (zclip) {$z(\mathbf{s}_{\text{clip}})$};
+        \node[box, text width=1.85cm] (textimg) {Text /\\Ref.\ Image};
+        \node[box, text width=2.25cm, right=0.5cm of textimg] (clip) {CLIP ViT-B/32\\(512-d)};
+        \node[idx, right=0.5cm of clip] (eclip) {Cosine vs.\ $\mathbf{E}_{\text{clip}}$\\(5k $\times$ 512, fp16)};
+        \node[zbox, right=0.5cm of eclip] (zclip) {$z(\mathbf{s}_{\text{clip}})$};
 
-        \node[box, below=0.9cm of textimg] (sketch) {Sketchpad\\Canvas};
-        \node[box, right=of sketch] (prep) {Crop + Pad +\\DINOv2-small};
-        \node[idx, right=of prep] (eedg) {Cosine vs.\ $\mathbf{E}_{\text{edge}}$\\(5k $\times$ 384, Canny)};
-        \node[box, right=of eedg] (zdino) {$z(\mathbf{s}_{\text{dino}})$};
+        \node[box, text width=1.85cm, below=0.95cm of textimg] (sketch) {Sketchpad\\Canvas};
+        \node[box, text width=2.25cm, right=0.5cm of sketch] (prep) {Crop + Pad +\\DINOv2-small};
+        \node[idx, right=0.5cm of prep] (eedg) {Cosine vs.\ $\mathbf{E}_{\text{edge}}$\\(5k $\times$ 384, Canny)};
+        \node[zbox, right=0.5cm of eedg] (zdino) {$z(\mathbf{s}_{\text{dino}})$};
 
-        \node[fuse, right=0.85cm of $(zclip)!0.5!(zdino)$] (fusion) {Weighted\\Z-Score\\Fusion};
-        \node[box, fill=gray!12, below=0.5cm of fusion] (out) {Top-$K$ Gallery\\(HTTP Thumbnails)};
+        \node[fuse, right=0.65cm of $(zclip.east)!0.5!(zdino.east)$] (fusion) {Weighted\\Z-Score\\Fusion};
+        \node[box, fill=gray!12, below=0.5cm of fusion, anchor=north east] (out) at (fusion.south east) {Top-$K$ Gallery (HTTP Thumbnails)};
 
         \draw[arr] (textimg) -- (clip);
         \draw[arr] (clip) -- (eclip);
@@ -31,9 +31,9 @@ To combine strong semantic alignment with accurate sketch geometry without requi
         \draw[arr] (sketch) -- (prep);
         \draw[arr] (prep) -- (eedg);
         \draw[arr] (eedg) -- (zdino);
-        \draw[arr] (zclip.east) -- ++(0.3,0) |- ([yshift=0.2cm]fusion.west);
-        \draw[arr] (zdino.east) -- ++(0.3,0) |- ([yshift=-0.2cm]fusion.west);
-        \draw[arr] (fusion) -- (out);
+        \draw[arr] (zclip.east) -- (zclip.east -| fusion.west);
+        \draw[arr] (zdino.east) -- (zdino.east -| fusion.west);
+        \draw[arr] (fusion.south) -- (fusion.south |- out.north);
     \end{tikzpicture}
     \caption{Dual-backbone retrieval pipeline combining CLIP semantics with DINOv2 edge-map geometry via z-score late fusion.}
     \label{fig:arch}
