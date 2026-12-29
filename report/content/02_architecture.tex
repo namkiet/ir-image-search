@@ -1,7 +1,43 @@
 \section{Architecture and Retrieval Core}
 
 \subsection{Dual-Backbone Design: CLIP + DINOv2 on Edge Maps}
-To combine strong semantic alignment with accurate sketch geometry without requiring task-specific training, we pair two pretrained backbones:
+To combine strong semantic alignment with accurate sketch geometry without requiring task-specific training, we pair two pretrained backbones (Figure~\ref{fig:arch}):
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[
+        node distance=0.55cm and 0.65cm,
+        box/.style={rectangle, draw=black!65, rounded corners=3pt, fill=blue!6, align=center, font=\small, minimum height=0.82cm, inner sep=4pt},
+        idx/.style={rectangle, draw=black!65, rounded corners=3pt, fill=green!8, align=center, font=\small, minimum height=0.82cm, inner sep=4pt},
+        fuse/.style={rectangle, draw=black!75, rounded corners=3pt, fill=orange!12, align=center, font=\small\bfseries, minimum height=0.95cm, inner sep=5pt},
+        arr/.style={-{Stealth[length=2.2mm]}, thick, draw=black!75}
+    ]
+        \node[box] (textimg) {Text /\\Ref.\ Image};
+        \node[box, right=of textimg] (clip) {CLIP ViT-B/32\\(512-d)};
+        \node[idx, right=of clip] (eclip) {Cosine vs.\ $\mathbf{E}_{\text{clip}}$\\(5k $\times$ 512, fp16)};
+        \node[box, right=of eclip] (zclip) {$z(\mathbf{s}_{\text{clip}})$};
+
+        \node[box, below=0.9cm of textimg] (sketch) {Sketchpad\\Canvas};
+        \node[box, right=of sketch] (prep) {Crop + Pad +\\DINOv2-small};
+        \node[idx, right=of prep] (eedg) {Cosine vs.\ $\mathbf{E}_{\text{edge}}$\\(5k $\times$ 384, Canny)};
+        \node[box, right=of eedg] (zdino) {$z(\mathbf{s}_{\text{dino}})$};
+
+        \node[fuse, right=0.85cm of $(zclip)!0.5!(zdino)$] (fusion) {Weighted\\Z-Score\\Fusion};
+        \node[box, fill=gray!12, below=0.5cm of fusion] (out) {Top-$K$ Gallery\\(HTTP Thumbnails)};
+
+        \draw[arr] (textimg) -- (clip);
+        \draw[arr] (clip) -- (eclip);
+        \draw[arr] (eclip) -- (zclip);
+        \draw[arr] (sketch) -- (prep);
+        \draw[arr] (prep) -- (eedg);
+        \draw[arr] (eedg) -- (zdino);
+        \draw[arr] (zclip.east) -- ++(0.3,0) |- ([yshift=0.2cm]fusion.west);
+        \draw[arr] (zdino.east) -- ++(0.3,0) |- ([yshift=-0.2cm]fusion.west);
+        \draw[arr] (fusion) -- (out);
+    \end{tikzpicture}
+    \caption{Dual-backbone retrieval pipeline combining CLIP semantics with DINOv2 edge-map geometry via z-score late fusion.}
+    \label{fig:arch}
+\end{figure}
 \begin{itemize}
     \item \textbf{Semantic backbone (\texttt{openai/clip-vit-base-patch32}):} Uses the exact same PyTorch weights and processor (\texttt{CLIPProcessor}) for offline GPU indexing and local inference~\cite{radford2021clip}. An earlier quantized (\texttt{int8}) ONNX prototype was replaced to eliminate quantization and preprocessing drift. Text queries and reference photos map to 512-d vectors (\texttt{pooler\_output} in \texttt{transformers 5.x}).
     \item \textbf{Shape/sketch backbone (\texttt{facebook/dinov2-small}):} Self-supervised ViT with strong dense spatial geometry~\cite{oquab2024dinov2}. Encodes sketches into 384-d vectors matched against inverted Canny edge maps~\cite{canny1986edge} (black lines on white background, matching Gradio's \texttt{Sketchpad} polarity) of all 5,000 COCO photos.

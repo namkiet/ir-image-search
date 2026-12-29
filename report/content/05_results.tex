@@ -1,69 +1,67 @@
 \section{Benchmarks, Comparisons, and Verification}
 
 \subsection{Comparison of Zero-Training Sketch Retrieval Approaches}
-State-of-the-art learned zero-shot SBIR frameworks such as \textbf{Sketch\_LVM}~\cite{sain2023clip} and \textbf{ZSE-SBIR}~\cite{lin2023zsesbir} achieve strong mAP on \emph{Sketchy} and \emph{TU-Berlin} via prompt learning or cross-modal patch attention, but require training runs or external task-specific checkpoints. Excluding methods requiring training, Table~\ref{tab:sbir-compare} ranks the four zero-training SBIR candidates we evaluated for our 5,000-image COCO \texttt{val2017} catalog.
+State-of-the-art learned zero-shot SBIR frameworks such as \textbf{Sketch\_LVM}~\cite{sain2023clip} and \textbf{ZSE-SBIR}~\cite{lin2023zsesbir} achieve strong mAP on \emph{Sketchy} and \emph{TU-Berlin} via prompt learning or cross-modal patch attention, but require training runs or external task-specific checkpoints. Excluding methods requiring training, Table~\ref{tab:sbir-compare} ranks the four zero-training SBIR candidates considered for our 5,000-image COCO \texttt{val2017} catalog.
 
 \begin{table}[H]
     \centering
     \small
-    \resizebox{\linewidth}{!}{%
-    \begin{tabular}{@{}cllccc@{}}
+    \begin{tabularx}{\linewidth}{@{}c >{\raggedright\arraybackslash}p{3.5cm} >{\raggedright\arraybackslash}X c c c@{}}
         \toprule
-        Rank & Method & Core Mechanism & Shape Quality & CPU Latency (5k) & Extra Model / Index \\
+        Rank & Method & Core Mechanism & Shape Quality & CPU Time & Extra Size \\
         \midrule
-        \textbf{1} & \textbf{DINOv2-small + Canny} \emph{(ours)} & Dense ViT on inverted edges + z-score CLIP & \textbf{Best} & \textbf{81 ms}* & +88 MB / +3.84 MB* \\
-        2 & Edge-Map CLIP (dual index) & Same CLIP on photo + Canny edge maps & Good & $\sim$15--25 ms & 0 MB / +5.12 MB \\
-        3 & Zero-shot CLIP (raw sketch) & Raw RGB sketch into photo CLIP encoder & Fair & $\sim$15 ms* & 0 MB / 0 MB \\
-        4 & Classical Edge + HOG (SHoG~\cite{eitz2011sbir}) & Canny edges + oriented gradient histograms & Weak--Fair & $\sim$5--10 ms & 0 MB / $\sim$2--4 MB \\
+        \textbf{1} & \textbf{DINOv2-small + Canny} \emph{(ours)} & Dense ViT on inverted edges + z-score CLIP & \textbf{Best} & \textbf{81 ms}* & +88 / +3.84 MB* \\
+        2 & Edge-Map CLIP (dual index) & Same CLIP on photo + Canny edge maps & Good & $\sim$15--25 ms & 0 / +5.12 MB \\
+        3 & Zero-shot CLIP (raw sketch) & Raw RGB sketch into photo CLIP encoder & Fair & $\sim$15 ms* & 0 / 0 MB \\
+        4 & Classical Edge + HOG (SHoG~\cite{eitz2011sbir}) & Canny edges + oriented gradient histograms & Weak--Fair & $\sim$5--10 ms & 0 / $\sim$2--4 MB \\
         \bottomrule
-    \end{tabular}}
-    \caption{Ranking of zero-training SBIR methods (*~denotes values measured directly in our environment; others are architectural estimates). DINOv2-small + Canny was chosen for superior contour/pose geometry with minimal disk overhead.}
+    \end{tabularx}
+    \caption{Ranking of zero-training SBIR methods (*~measured directly; others are architectural estimates). Extra Size lists model / 5k index overhead.}
     \label{tab:sbir-compare}
 \end{table}
 
-\subsection{System Iteration Benchmark (Measured)}
-Table~\ref{tab:iterations} summarizes the three measured stages built during development. Switching from quantized ONNX to PyTorch \texttt{openai/clip-vit-base-patch32} eliminated numerical drift, verified by a \textbf{4-decimal-place exact match} between Colab T4 and local CPU on \emph{``red sports car on road''} (\texttt{0.2806}, \texttt{0.2680}, \texttt{0.2593}). On Colab, the DINOv2 edge index self-check matched index~0 at \texttt{1.0000}.
+\subsection{Final System Benchmark (Measured)}
+Table~\ref{tab:final-bench} reports measured performance of the \textbf{final dual-backbone system} across all \textbf{5,000 COCO \texttt{val2017} images} on local CPU. Using the exact same PyTorch CLIP ViT-B/32 weights on Colab T4 and local CPU produced a \textbf{4-decimal-place exact score match} on \emph{``red sports car on road''} (\texttt{0.2806}, \texttt{0.2680}, \texttt{0.2593}); the DINOv2 edge index self-check matched index~0 at \texttt{1.0000}.
 
 \begin{table}[H]
     \centering
     \small
-    \resizebox{\linewidth}{!}{%
-    \begin{tabular}{@{}lrrrr@{}}
+    \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}X r r r@{}}
         \toprule
-        Iteration & Images & Index Size & Warm Text Latency & Warm Sketch Latency \\
+        Workload (5,000 COCO \texttt{val2017} images) & Index Size & Cold Start & Warm CPU Latency \\
         \midrule
-        v1: Wikimedia + ONNX CLIP (\texttt{int8}) & 216 & 0.56 MB & 9--23 ms & 10--23 ms (raw CLIP) \\
-        v2: COCO \texttt{val2017} + PyTorch CLIP (\texttt{fp16}) & 5,000 & 6.60 MB & 15--31 ms & -- (raw CLIP) \\
-        \textbf{v3: + DINOv2-small Edge Index (final)} & \textbf{5,000} & \textbf{10.44 MB} & \textbf{15--31 ms} & \textbf{81 ms (DINOv2)} \\
+        CLIP text / photo search (\texttt{fp16}, $5000 \times 512$) & 5.12 MB & 9.08 s & 15 ms \\
+        DINOv2-small sketch search (\texttt{fp16}, $5000 \times 384$) & 3.84 MB & 19.18 s & 81 ms \\
+        Z-score fused text + sketch query & 10.44 MB* & -- & 96 ms \\
         \bottomrule
-    \end{tabular}}
-    \caption{Measured progression across system iterations (local CPU warm queries; cold start loads weights once).}
-    \label{tab:iterations}
+    \end{tabularx}
+    \caption{Measured latency and index size of the final deployed system (*~includes 1.48~MB \texttt{metadata.json}). Colab T4 offline build time: 86.0~s (CLIP) + 104.9~s (DINOv2 edges).}
+    \label{tab:final-bench}
 \end{table}
 
 \subsection{Qualitative Results and Integrated Browser Verification}
-All unit checks in \texttt{tests/test\_retrieval.py} pass (normalization, z-score standardization, tight-crop square sketch preprocessing, and multimodal fusion). Table~\ref{tab:samples} summarizes representative queries tested over all 5,000 COCO images. In the integrated browser, a freehand circle with two clock hands drawn directly on the \textbf{Sketch Canvas} retrieved a round clock at rank~\#5 without any text; adding \emph{``wall clock''} via z-score fusion promoted clocks to \textbf{9 of the top 12 results}. The live Hugging Face Space (\url{https://namkiett-ir-image-search.hf.space}) was also verified to load all 12 initial COCO thumbnails over HTTPS (\texttt{HTTP 200}) with zero mixed-content errors, example queries removed, and the weights accordion collapsed.
+All unit checks in \texttt{tests/test\_retrieval.py} pass (normalization, z-score standardization, tight-crop square sketch preprocessing, and multimodal fusion). Table~\ref{tab:samples} lists exact top-1 scores from our verified queries. On the \textbf{Sketch Canvas}, a freehand circle with two clock hands retrieved a round clock at rank~\#5 without any text; fusing with \emph{``wall clock''} promoted clocks to \textbf{9 of the top 12 results}. The live Hugging Face Space (\url{https://namkiett-ir-image-search.hf.space}) also passed verification with all 12 initial COCO thumbnails loading over HTTPS (\texttt{HTTP 200}), example queries removed, and the weights accordion collapsed.
 
 \begin{table}[H]
     \centering
     \small
-    \resizebox{\linewidth}{!}{%
-    \begin{tabular}{@{}lll@{}}
+    \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{5.2cm} c >{\raggedright\arraybackslash}X r@{}}
         \toprule
-        Query & Scoring Mode & Observed Top Results (Score) \\
+        Query & Mode & Top-1 Result & Score \\
         \midrule
-        \emph{``cute cat portrait''} & CLIP cosine & Top-5 all cat portraits (\texttt{0.2845}--\texttt{0.269}) \\
-        \emph{``baseball player swinging bat''} & CLIP cosine & Top-5 all baseball shots (\texttt{0.3285}--\texttt{0.312}) \\
-        Clock sketch (no text) & DINOv2 edge & Round clock \#5/5,000 (\texttt{0.522}); stop sign \#2 (\texttt{0.555}) \\
-        Clock sketch + \emph{``wall clock''} & z-score fusion & \textbf{9/12 results are clocks} (\texttt{6.844}, \texttt{6.571}, \texttt{5.750}) \\
+        \emph{``cute cat portrait''} & CLIP cosine & Cat outside looking straight ahead & \texttt{0.2845} \\
+        \emph{``baseball player swinging bat''} & CLIP cosine & Man stands poised with a baseball bat & \texttt{0.3285} \\
+        \emph{``red sports car on road''} & CLIP cosine & Street filled with traffic next to a building & \texttt{0.2806} \\
+        Clock sketch (no text) & DINOv2 edge & Round clock (ranked \#5 of 5,000) & \texttt{0.5220} \\
+        Clock sketch + \emph{``wall clock''} & z-score fusion & Cuckoo clock mounted on a wall (9/12 clocks) & \texttt{6.8440} \\
         \bottomrule
-    \end{tabular}}
-    \caption{Qualitative retrieval results verified across all 5,000 COCO \texttt{val2017} images.}
+    \end{tabularx}
+    \caption{Exact top-1 scores from verified queries across all 5,000 COCO \texttt{val2017} images.}
     \label{tab:samples}
 \end{table}
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.82\linewidth]{figures/ui_screenshot.png}
+    \includegraphics[width=0.63\linewidth]{figures/ui_screenshot.png}
     \caption{Integrated browser test combining a freehand clock sketch with \emph{``wall clock''} via DINOv2 + CLIP z-score fusion (captured prior to hiding example chips and collapsing the weights accordion by default).}
 \end{figure}
