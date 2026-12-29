@@ -5,7 +5,7 @@ State-of-the-art learned zero-shot SBIR frameworks such as \textbf{Sketch\_LVM}~
 
 \begin{table}[H]
     \centering
-    \footnotesize
+    \small
     \resizebox{\linewidth}{!}{%
     \begin{tabular}{@{}cllccc@{}}
         \toprule
@@ -26,7 +26,8 @@ Table~\ref{tab:iterations} summarizes the three measured stages built during dev
 
 \begin{table}[H]
     \centering
-    \footnotesize
+    \small
+    \resizebox{\linewidth}{!}{%
     \begin{tabular}{@{}lrrrr@{}}
         \toprule
         Iteration & Images & Index Size & Warm Text Latency & Warm Sketch Latency \\
@@ -35,7 +36,7 @@ Table~\ref{tab:iterations} summarizes the three measured stages built during dev
         v2: COCO \texttt{val2017} + PyTorch CLIP (\texttt{fp16}) & 5,000 & 6.60 MB & 15--31 ms & -- (raw CLIP) \\
         \textbf{v3: + DINOv2-small Edge Index (final)} & \textbf{5,000} & \textbf{10.44 MB} & \textbf{15--31 ms} & \textbf{81 ms (DINOv2)} \\
         \bottomrule
-    \end{tabular}
+    \end{tabular}}
     \caption{Measured progression across system iterations (local CPU warm queries; cold start loads weights once).}
     \label{tab:iterations}
 \end{table}
@@ -45,7 +46,8 @@ All unit checks in \texttt{tests/test\_retrieval.py} pass (normalization, z-scor
 
 \begin{table}[H]
     \centering
-    \footnotesize
+    \small
+    \resizebox{\linewidth}{!}{%
     \begin{tabular}{@{}lll@{}}
         \toprule
         Query & Scoring Mode & Observed Top Results (Score) \\
@@ -55,13 +57,13 @@ All unit checks in \texttt{tests/test\_retrieval.py} pass (normalization, z-scor
         Clock sketch (no text) & DINOv2 edge & Round clock \#5/5,000 (\texttt{0.522}); stop sign \#2 (\texttt{0.555}) \\
         Clock sketch + \emph{``wall clock''} & z-score fusion & \textbf{9/12 results are clocks} (\texttt{6.844}, \texttt{6.571}, \texttt{5.750}) \\
         \bottomrule
-    \end{tabular}
+    \end{tabular}}
     \caption{Qualitative retrieval results verified across all 5,000 COCO \texttt{val2017} images.}
     \label{tab:samples}
 \end{table}
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.92\linewidth]{figures/ui_screenshot.png}
+    \includegraphics[width=0.82\linewidth]{figures/ui_screenshot.png}
     \caption{Integrated browser test combining a freehand clock sketch with \emph{``wall clock''} via DINOv2 + CLIP z-score fusion (captured prior to hiding example chips and collapsing the weights accordion by default).}
 \end{figure}
