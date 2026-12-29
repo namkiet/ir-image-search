@@ -28,18 +28,6 @@ except ImportError:
     def _gpu(fn):
         return fn
 
-EXAMPLE_QUERIES = [
-    "sunset over the ocean",
-    "cute cat portrait",
-    "red sports car on road",
-    "baseball player swinging bat",
-    "fresh pizza or sushi",
-    "passenger train at station",
-    "dog playing on the beach",
-    "city street at night",
-]
-
-
 def _extract_sketch_image(sketch: Any) -> Image.Image | None:
     """Extract a non-blank RGB PIL image from Gradio Sketchpad output."""
     if sketch is None:
@@ -191,11 +179,6 @@ def build_app() -> gr.Blocks:
                     label="Text Query",
                     placeholder="e.g., sunset over mountain lake, red sports car, cute cat...",
                     lines=2,
-                )
-                gr.Examples(
-                    examples=[[q] for q in EXAMPLE_QUERIES],
-                    inputs=[text_input],
-                    label="Example Queries",
                 )
 
                 with gr.Tabs():
