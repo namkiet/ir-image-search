@@ -207,7 +207,7 @@ def build_app() -> gr.Blocks:
                             ),
                         )
 
-                with gr.Accordion("Multimodal Weights & Filters", open=True):
+                with gr.Accordion("Multimodal Weights & Filters", open=False):
                     with gr.Row():
                         text_w = gr.Slider(0.0, 2.0, value=1.0, step=0.1, label="Text Weight")
                         image_w = gr.Slider(0.0, 2.0, value=1.0, step=0.1, label="Image Weight")
