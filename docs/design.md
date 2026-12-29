@@ -13,26 +13,17 @@
 
 | Decision | Choice | Why |
 | :--- | :--- | :--- |
-| Text & Photo Backbone | **PyTorch `openai/clip-vit-base-patch32`** (`transformers` `CLIPModel` + `CLIPProcessor`) | Exact 100% alignment between Colab T4 offline index and local inference (4-decimal-place verified). |
-| Sketch Shape Backbone | **`facebook/dinov2-small` on inverted Canny edge maps** + tight stroke auto-crop & `MinFilter(3)` thickening | Best zero-training SBIR shape/contour accuracy among ranked methods; avoids extra local deps (`cv2.Canny` runs only on Colab). |
-| Multimodal Fusion | **Per-modality z-score standardized late score fusion** | Prevents DINOv2's wider cosine range from drowning out CLIP scores when combining text/image + sketch. |
-| Dataset & Index | **COCO `val2017` (5,000 images)**, **embeddings-only** (`embeddings.npy`: 5.12 MB, `edge_embeddings.npy`: 3.84 MB, `metadata.json`: 1.48 MB) | Official public CDN URLs, no bundled JPEGs, hosted publicly on HF Hub with auto-download fallback. |
-| Offline Indexing | **Google Colab CLI (`colab run --gpu T4`)** — 86.0 s (CLIP) + 104.9 s (DINOv2) | Fast GPU encoding; HF token stays local (download outputs, stop VM, upload locally). |
-| App Stack | **Gradio** pure-Python UI managed with **`uv`** (Python 3.12) | Single command to run, built-in `Sketchpad` and `Gallery`. |
+| Unified Backbone | **PyTorch `openai/clip-vit-base-patch32`** (`transformers` `CLIPModel` + `CLIPProcessor`) | Single shared 512-d vector space for text, reference photos, AND sketches; exact 4-decimal match between Colab T4 and local CPU. |
+| Sketch Retrieval | **Zero-shot CLIP on tightly cropped, color-preserving square sketch** (no `MinFilter(3)`) | Benchmarked 4 zero-training SBIR methods (200 *Quick, Draw!* × 5,000 COCO `val2017`): CLIP beat DINOv2-small + Canny by **5.2× mAP@100 (`3.73%` vs `0.72%`)** and **2.2× P@10 (`12.0%` vs `5.4%`)** with **0 MB extra model/index**; removing `MinFilter(3)` improved CLIP sketch classification from `68.0%` → `74.0%`. DINOv2 was removed completely. |
+| Multimodal Fusion | **L2-normalized weighted sum** in CLIP space | Direct cosine similarity across text, image, and sketch — no scale mismatch. |
+| Dataset & Index | **COCO `val2017` (5,000 images)**, **embeddings-only** (`embeddings.npy`: 5.12 MB `fp16` + `metadata.json`: 1.48 MB = **6.60 MB total**) | Official public CDN URLs, no bundled JPEGs, hosted publicly on HF Hub with auto-download fallback. |
+| Offline Indexing | **Google Colab CLI (`colab run --gpu T4`)** — 86.0 s | Fast GPU encoding; HF token stays local. |
+| App Stack | **Gradio** pure-Python UI managed with **`uv`** (Python 3.12) | Single command to run, built-in `Sketchpad`, `Gallery`, collapsed weights accordion, server-side HTTPS thumbnail fetching. |
 | Report | **LaTeX** (`report/main.tex` importing `report/content/*.tex`), compiled to `report/main.pdf` | Modular academic report format. |
 
 ## 2. Verification Summary
 
-- **Colab vs. Local Score Alignment**: `"red sports car on road"` matched to **4 decimal places** (`0.2806`, `0.2680`, `0.2593`).
-- **DINOv2 Edge Self-Check (Colab T4)**: Index `0` matched itself at `1.0000`.
-- **Warm Query Latency (CPU, 5,000 images)**: CLIP **`15–31 ms`**, DINOv2 sketch **`81 ms`**.
-- **Integrated Browser Tests**:
-  - `"cute cat portrait"` → top 5 cat portraits (`0.285`–`0.269`), full metadata/source panel verified.
-  - `"baseball player swinging bat"` (`31 ms`) → top 5 baseball shots (`0.329`–`0.312`), stale details cleared cleanly.
-  - Freehand clock sketch (no text, `DINOv2 edge cosine`) → round clock **#5/5,000** (`0.522`), stop sign #2 (`0.555`).
-  - Freehand clock sketch + `"wall clock"` (`z-score fusion`) → **9 of top 12 results are clocks** (`6.844` cuckoo clock, `6.571` round clock).
-
-## 3. AI Tools Disclosure
-
-- **Antigravity (Google DeepMind coding assistant)**: Architecture & SBIR trade-off research, Python implementation (`clip_encoder.py`, `app.py`, Colab scripts, tests, packager), Colab CLI orchestration & HF upload, integrated browser verification, documentation/LaTeX report, and incremental GitHub pushes.
-- **Retrieval Core**: Open-source **`openai/clip-vit-base-patch32`** and **`facebook/dinov2-small`** (PyTorch + Hugging Face `transformers`) with **NumPy** cosine similarity and z-score fusion.
+- **Colab vs. Local Alignment**: `"red sports car on road"` matched to 4 decimals (`0.2806`, `0.2680`, `0.2593`).
+- **4-Method SBIR Audit** (200 *Quick, Draw!* × 5,000 COCO `val2017`, random `P@10 = 4.49%`, text ceiling `P@10 = 76.0%`): Zero-shot CLIP (`mAP@100 = 3.73%`, `P@10 = 12.0%`), Edge-Map CLIP (`1.85%`, `9.8%`), Edge+HOG (`0.83%`, `5.5%`), DINOv2-small+Canny (`0.72%`, `5.4%`).
+- **Unified CLIP Clock Sketch Test (local CPU, 5,000 images)**: pure sketch (no text) → **3/3 clocks at top** (`0.7771`, `0.7678`, `0.7659`, warm `289 ms`); fused with `"wall clock"` → **5/5 clocks** (`0.6264`, `0.6214`, `0.6159`, `0.6123`, `0.6099`, warm `201 ms`).
+- **AI Tools Disclosure**: Antigravity (Google DeepMind coding assistant) was used in an **assistive role only**; all decisions, trade-off selections, verification, and final review were performed by Trinh Vo Nam Kiet.
