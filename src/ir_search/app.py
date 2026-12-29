@@ -11,6 +11,8 @@ from PIL import Image
 
 from ir_search.clip_encoder import (
     ClipEncoder,
+    DINO_MODEL_REPO,
+    DinoEdgeEncoder,
     HF_INDEX_REPO,
     ImageIndex,
     MODEL_REPO,
@@ -54,6 +56,7 @@ def _extract_sketch_image(sketch: Any) -> Image.Image | None:
 
 def build_app() -> gr.Blocks:
     encoder = ClipEncoder()
+    dino_encoder = DinoEdgeEncoder()
     index = ImageIndex.load()
     categories = ["All", *index.categories]
 
@@ -68,25 +71,42 @@ def build_app() -> gr.Blocks:
         top_k: int,
     ) -> tuple[list[tuple[str, str]], str, list[dict], str]:
         t0 = time.perf_counter()
-        pairs: list[tuple[np.ndarray | None, float]] = []
+        clip_pairs: list[tuple[np.ndarray | None, float]] = []
         used: list[str] = []
 
         cleaned_text = (text_query or "").strip()
         if cleaned_text and text_weight > 0:
-            pairs.append((encoder.encode_text(cleaned_text), text_weight))
+            clip_pairs.append((encoder.encode_text(cleaned_text), text_weight))
             used.append(f"text ({text_weight:.1f})")
 
         if ref_image is not None and image_weight > 0:
-            pairs.append((encoder.encode_image(ref_image), image_weight))
+            clip_pairs.append((encoder.encode_image(ref_image), image_weight))
             used.append(f"image ({image_weight:.1f})")
 
+        clip_weight_total = sum(w for emb, w in clip_pairs if emb is not None and w > 0)
+        clip_vec = combine_embeddings(clip_pairs)
+
+        sketch_vec: np.ndarray | None = None
         sketch_img = _extract_sketch_image(sketch_input)
         if sketch_img is not None and sketch_weight > 0:
-            pairs.append((encoder.encode_image(sketch_img), sketch_weight))
-            used.append(f"sketch ({sketch_weight:.1f})")
+            if index.edge_embeddings is not None:
+                sketch_vec = dino_encoder.encode_sketch(sketch_img)
+                used.append(f"sketch-DINOv2 ({sketch_weight:.1f})")
+            else:
+                clip_pairs.append((encoder.encode_image(sketch_img), sketch_weight))
+                clip_weight_total += sketch_weight
+                clip_vec = combine_embeddings(clip_pairs)
+                used.append(f"sketch-CLIP ({sketch_weight:.1f})")
 
-        query_vec = combine_embeddings(pairs)
-        if query_vec is None:
+        results, score_mode = index.search_multimodal(
+            clip_query=clip_vec,
+            sketch_query=sketch_vec,
+            clip_weight=clip_weight_total,
+            sketch_weight=sketch_weight,
+            top_k=int(top_k),
+            category=category,
+        )
+        if score_mode == "none":
             return (
                 [],
                 "Enter a text query, upload a reference image, or draw a sketch (with weight > 0).",
@@ -94,7 +114,6 @@ def build_app() -> gr.Blocks:
                 "",
             )
 
-        results = index.search(query_vec, top_k=int(top_k), category=category)
         elapsed_ms = (time.perf_counter() - t0) * 1000.0
 
         gallery_items = [
@@ -102,11 +121,12 @@ def build_app() -> gr.Blocks:
             for item, score in results
         ]
         result_meta = [
-            {**item, "score": round(score, 4)} for item, score in results
+            {**item, "score": round(score, 4), "score_mode": score_mode}
+            for item, score in results
         ]
         status = (
             f"**{len(results)} results** in **{elapsed_ms:.0f} ms** · "
-            f"Modalities: {', '.join(used)} · Category: `{category}`"
+            f"Modalities: {', '.join(used)} · Score: `{score_mode}`"
         )
         return (
             gallery_items,
@@ -120,11 +140,12 @@ def build_app() -> gr.Blocks:
             return ""
         item = results_state[evt.index]
         page_url = item.get("page_url") or item["url"]
+        mode_label = item.get("score_mode", "Cosine Similarity")
         return (
             f"### Selected Result\n"
             f"- **Title**: {item['title']}\n"
             f"- **Category**: `{item.get('category', 'uncategorized')}`\n"
-            f"- **Cosine Similarity**: `{item.get('score', 0.0):.4f}`\n"
+            f"- **Score ({mode_label})**: `{item.get('score', 0.0):.4f}`\n"
             f"- **Resolution**: `{item.get('width', '?')} × {item.get('height', '?')}`\n"
             f"- **Source**: [{item.get('source', 'Web')}]({page_url}) · "
             f"[Direct Image]({item['url']})"
@@ -150,7 +171,7 @@ def build_app() -> gr.Blocks:
             f"# Interactive Multimodal Image Search\n"
             f"Search **{len(index.metadata)}** images from **COCO `val2017`** using **text**, "
             f"**reference image upload**, **freehand sketch**, or any **weighted combination**. "
-            f"Powered by local PyTorch CLIP (`{MODEL_REPO}`) with embeddings-only indexing "
+            f"Text/image: **`{MODEL_REPO}`** · Sketch shape matching: **`{DINO_MODEL_REPO}`** on Canny edge maps "
             f"([HF Dataset](https://huggingface.co/datasets/{HF_INDEX_REPO}))."
         )
 
@@ -177,11 +198,11 @@ def build_app() -> gr.Blocks:
                         )
                     with gr.Tab("Sketch Canvas"):
                         sketch_input = gr.Sketchpad(
-                            label="Draw a Sketch",
+                            label="Draw a Sketch (auto-cropped & matched via DINOv2 edge maps)",
                             type="pil",
                             canvas_size=(320, 240),
                             brush=gr.Brush(
-                                colors=["#000000", "#e63946", "#1d3557", "#2a9d8f", "#f4a261"],
+                                colors=["#000000", "#1d3557", "#e63946", "#2a9d8f", "#f4a261"],
                                 default_size=6,
                             ),
                         )
