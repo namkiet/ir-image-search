@@ -1,48 +1,36 @@
-\section{Setup, Usage, and Storage Footprint}
+\section{Setup, Usage, and Attribution}
 
-\subsection{Live Public Demo and Quick Local Setup}
-A live public deployment is hosted on Hugging Face Spaces (Gradio 6.34.0, Python 3.12):
+\subsection{Live Links and Quick Local Setup}
 \begin{itemize}
-    \item \textbf{Space page:} \url{https://huggingface.co/spaces/namkiett/ir-image-search}
-    \item \textbf{Direct app URL:} \url{https://namkiett-ir-image-search.hf.space}
+    \item \textbf{GitHub Repository:} \url{https://github.com/namkiet/ir-image-search}
+    \item \textbf{Live Public Demo (HF Space):} \url{https://huggingface.co/spaces/namkiett/ir-image-search} (\url{https://namkiett-ir-image-search.hf.space})
+    \item \textbf{Public Offline Index (HF Dataset):} \url{https://huggingface.co/datasets/namkiett/ir-coco-val2017-clip}
 \end{itemize}
-
-To run locally, the project uses \texttt{uv} with Python 3.12 for reproducible dependency management:
+To run locally (100\% CPU, unlimited queries) with \texttt{uv} and Python 3.12:
 \begin{lstlisting}[language=bash]
-# 1. Install dependencies (creates .venv with Python 3.12)
-uv sync
-
-# 2. Launch the Gradio web interface
-uv run python -m ir_search.app
+git clone https://github.com/namkiet/ir-image-search.git && cd ir-image-search
+uv sync && uv run python -m ir_search.app
+# Unit checks: uv run python tests/test_retrieval.py
 \end{lstlisting}
-Open \url{http://127.0.0.1:7860} in a browser. Missing files in \texttt{data/} are downloaded automatically from Hugging Face Hub (\texttt{namkiett/ir-coco-val2017-clip}). The \textbf{Multimodal Weights \& Filters} panel starts collapsed by default to keep the search view clean.
-
-To run the unit checks (normalization, z-score, tight-crop sketch preprocessing, multimodal fusion, and ranking):
-\begin{lstlisting}[language=bash]
-uv run python tests/test_retrieval.py
-\end{lstlisting}
-
-To rebuild both offline indexes on Google Colab (Tesla T4 GPU):
-\begin{lstlisting}[language=bash]
-colab run --gpu T4 --keep --session coco-clip --timeout 300 \
-    scripts/colab_build_coco_index.py
-colab run --gpu T4 --keep --session coco-dino --timeout 300 \
-    scripts/colab_build_dino_edge_index.py
-\end{lstlisting}
+Open \url{http://127.0.0.1:7860}. Missing files under \texttt{data/} download automatically from Hugging Face Hub. Note that Hugging Face's free tier requires ZeroGPU for Gradio Spaces (daily run quota applies), whereas local execution runs strictly on CPU with no quota.
 
 \subsection{Storage Footprint}
-\begin{table}[h]
+\begin{table}[ht]
     \centering
-    \begin{tabular}{@{}lr@{}}
+    \footnotesize
+    \begin{tabular}{@{}lr@{\hspace{1.8em}}lr@{}}
         \toprule
-        Component & Size \\
+        Component & Size & Component & Size \\
         \midrule
-        CLIP photo index (\texttt{embeddings.npy}, \texttt{float16}, $5000 \times 512$) & 5.12 MB \\
-        DINOv2 edge index (\texttt{edge\_embeddings.npy}, \texttt{float16}, $5000 \times 384$) & 3.84 MB \\
-        Index metadata (\texttt{metadata.json}, 5,000 entries) & 1.48 MB \\
-        Raw bundled images (loaded from \texttt{images.cocodataset.org}) & 0 MB \\
-        Cached weights (\texttt{clip-vit-base-patch32} + \texttt{dinov2-small}) & $\sim$693 MB \\
+        \texttt{embeddings.npy} ($5000 \times 512$, \texttt{fp16}) & 5.12 MB & Raw bundled images & 0 MB \\
+        \texttt{edge\_embeddings.npy} ($5000 \times 384$, \texttt{fp16}) & 3.84 MB & Cached CLIP weights & $\sim$605 MB \\
+        \texttt{metadata.json} (5,000 captions/URLs) & 1.48 MB & Cached DINOv2-small weights & $\sim$88 MB \\
         \bottomrule
     \end{tabular}
-    \caption{Storage footprint of the embeddings-only dual index and cached models.}
+    \caption{Compact embeddings-only storage footprint (10.44~MB index total) vs.\ cached local model weights.}
 \end{table}
+
+\subsection{Retrieval Core Attribution and AI Tools Disclosure}
+Open-source libraries and datasets used: \texttt{openai/clip-vit-base-patch32}~\cite{radford2021clip}, \texttt{facebook/dinov2-small}~\cite{oquab2024dinov2}, \texttt{torch}, \texttt{transformers}, \texttt{huggingface\_hub}, \texttt{Pillow}, \texttt{NumPy}, \texttt{OpenCV} (Colab Canny indexing only), \texttt{Gradio}~\cite{abid2019gradio}, and \textbf{COCO \texttt{val2017}}~\cite{lin2014coco}. No proprietary search API is used.
+
+\textbf{AI tools disclosure:} \textbf{Antigravity (Google DeepMind coding assistant)} was used to compare SBIR methods and trade-offs, write Python source code (\texttt{clip\_encoder.py}, \texttt{app.py}, Colab indexing scripts, unit tests, ZIP packager), run Colab CLI indexing and Hugging Face uploads/deployment, test the live UI in an integrated browser, draft this LaTeX report and documentation, and manage incremental GitHub commits.

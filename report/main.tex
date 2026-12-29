@@ -1,40 +1,50 @@
-\documentclass[11pt,a4paper]{article}
+\documentclass[10pt,a4paper]{article}
 
 \usepackage[utf8]{inputenc}
 \usepackage[T1]{fontenc}
-\usepackage[margin=1in]{geometry}
+\usepackage[margin=0.78in]{geometry}
 \usepackage{amsmath,amssymb}
+\usepackage{array}
 \usepackage{booktabs}
 \usepackage{graphicx}
 \usepackage{xcolor}
+\usepackage{xurl}
 \usepackage{listings}
+\usepackage{float}
 \usepackage{hyperref}
 
 \hypersetup{
     colorlinks=true,
-    linkcolor=blue!60!black,
-    urlcolor=blue!60!black,
-    citecolor=blue!60!black
+    linkcolor=blue!55!black,
+    urlcolor=blue!55!black,
+    citecolor=blue!55!black
 }
 
 \lstset{
-    basicstyle=\ttfamily\small,
-    backgroundcolor=\color{gray!10},
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{gray!8},
     frame=single,
-    rulecolor=\color{gray!35},
+    rulecolor=\color{gray!30},
     breaklines=true,
-    columns=fullflexible
+    columns=fullflexible,
+    aboveskip=6pt,
+    belowskip=6pt
 }
 
-\title{\textbf{Interactive Multimodal Image Search Interface}\\[0.4em]
+\setlength{\parskip}{3pt}
+\setlength{\parindent}{0pt}
+
+\title{\vspace{-1.2em}\textbf{Interactive Multimodal Image Search Interface}\\[0.25em]
 \large Information Retrieval Assignment Report}
-\author{Trinh Vo Nam Kiet (Student ID: 24125013)\\
-APCS -- Term 7}
+\author{Trinh Vo Nam Kiet (Student ID: 24125013) -- APCS, Term 7\\[0.25em]
+\small GitHub: \url{https://github.com/namkiet/ir-image-search}\\
+\small Live Demo: \url{https://huggingface.co/spaces/namkiett/ir-image-search}}
 \date{December 2026}
 
 \begin{document}
 
 \maketitle
+\vspace{-0.8em}
 
 \input{content/00_abstract}
 \input{content/01_overview}
@@ -42,5 +52,6 @@ APCS -- Term 7}
 \input{content/03_usage}
 \input{content/04_ai_and_tools}
 \input{content/05_results}
+\input{content/06_references}
 
 \end{document}

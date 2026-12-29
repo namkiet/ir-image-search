@@ -1,12 +1,10 @@
 \section{System Overview}
 
-The goal of this assignment is to build an interactive interface that lets users submit queries and browse retrieved images or videos. Our system focuses on \textbf{image retrieval} and supports three complementary query modalities inside a single unified interface:
-
+The assignment asks for an interactive interface that lets users submit queries and browse retrieved images or videos using text, sketch, or combined modalities. Our system focuses on \textbf{image retrieval} across 5,000 COCO \texttt{val2017} images~\cite{lin2014coco} and supports four query modes in one interface:
 \begin{itemize}
-    \item \textbf{Text query:} Natural-language descriptions (for example, \emph{``sunset over the ocean''} or \emph{``red sports car on road''}), plus clickable example chips for quick testing.
-    \item \textbf{Reference image upload:} Upload or paste any photo to retrieve visually and semantically similar images.
-    \item \textbf{Freehand sketch canvas:} Draw a simple colored sketch directly in the browser using Gradio's built-in \texttt{Sketchpad} tool.
-    \item \textbf{Combined multimodal query:} Combine text, reference image, and sketch simultaneously with adjustable per-modality weights ($w_{\text{text}}, w_{\text{image}}, w_{\text{sketch}} \in [0, 2]$).
+    \item \textbf{Text query:} Natural-language descriptions encoded with CLIP~\cite{radford2021clip} (e.g., \emph{``cute cat portrait''} or \emph{``baseball player swinging bat''}).
+    \item \textbf{Reference image upload:} Upload or paste a photo from the clipboard to retrieve visually and semantically similar images.
+    \item \textbf{Freehand sketch canvas:} Draw shapes on Gradio's built-in \texttt{Sketchpad}, automatically cropped and matched by DINOv2~\cite{oquab2024dinov2} against inverted Canny edge maps~\cite{canny1986edge}.
+    \item \textbf{Combined multimodal query:} Combine text, reference image, and sketch with adjustable per-modality weights ($w_{\text{text}}, w_{\text{image}}, w_{\text{sketch}} \in [0, 2]$), placed inside a collapsible \emph{Multimodal Weights \& Filters} accordion to keep the default UI uncluttered.
 \end{itemize}
-
-For browsing and inspection, users can filter results by category, adjust the number of returned results ($K \in [4, 24]$), browse the indexed catalog without a query, and click any thumbnail to view its caption title, category, cosine similarity score, resolution, and direct COCO/Flickr source links.
+Users can browse the catalog without a query, adjust the top-$K$ result count ($K \in [4, 24]$), filter by category, and click any thumbnail to inspect its caption title, similarity score (or fused z-score), resolution, and direct COCO/Flickr source links.
