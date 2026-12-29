@@ -1,7 +1,13 @@
 \section{Setup, Usage, and Storage Footprint}
 
-\subsection{Setup and Running}
-The project uses \texttt{uv} with Python 3.12 for reproducible dependency management:
+\subsection{Live Public Demo and Quick Local Setup}
+A live public deployment is hosted on Hugging Face Spaces (Gradio 6.34.0, Python 3.12):
+\begin{itemize}
+    \item \textbf{Space page:} \url{https://huggingface.co/spaces/namkiett/ir-image-search}
+    \item \textbf{Direct app URL:} \url{https://namkiett-ir-image-search.hf.space}
+\end{itemize}
+
+To run locally, the project uses \texttt{uv} with Python 3.12 for reproducible dependency management:
 \begin{lstlisting}[language=bash]
 # 1. Install dependencies (creates .venv with Python 3.12)
 uv sync
@@ -9,7 +15,7 @@ uv sync
 # 2. Launch the Gradio web interface
 uv run python -m ir_search.app
 \end{lstlisting}
-Open \url{http://127.0.0.1:7860} in a browser. Missing files in \texttt{data/} are downloaded automatically from Hugging Face Hub (\texttt{namkiett/ir-coco-val2017-clip}).
+Open \url{http://127.0.0.1:7860} in a browser. Missing files in \texttt{data/} are downloaded automatically from Hugging Face Hub (\texttt{namkiett/ir-coco-val2017-clip}). The \textbf{Multimodal Weights \& Filters} panel starts collapsed by default to keep the search view clean.
 
 To run the unit checks (normalization, z-score, tight-crop sketch preprocessing, multimodal fusion, and ranking):
 \begin{lstlisting}[language=bash]

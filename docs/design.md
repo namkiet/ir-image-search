@@ -6,6 +6,7 @@
 - **Due**: Thursday, 31 December 2026, 11:59 PM
 - **Student**: Trinh Vo Nam Kiet (`24125013`)
 - **GitHub Repository**: `https://github.com/namkiet/ir-image-search` (public)
+- **Live HF Space Demo**: `https://huggingface.co/spaces/namkiett/ir-image-search` (`https://namkiett-ir-image-search.hf.space`)
 - **HF Index Repository**: `https://huggingface.co/datasets/namkiett/ir-coco-val2017-clip` (public)
 
 ## 1. Final Architecture Decisions
