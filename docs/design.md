@@ -8,33 +8,30 @@
 - **GitHub Repository**: `https://github.com/namkiet/ir-image-search` (public)
 - **HF Index Repository**: `https://huggingface.co/datasets/namkiett/ir-coco-val2017-clip` (public)
 
-## 1. Assignment Requirements
-
-1. Interactive interface to search for **images or videos**.
-2. Users can submit a query and browse the results (text, sketch, or combination of text and sketch/image).
-3. Disclose any AI tools used and what they were used for.
-4. State the open-source libraries / APIs used for the retrieval core.
-5. Submission: single ZIP named `24125013.zip` containing source code + setup instructions, video demo, and short report (`report/main.pdf`).
-
-## 2. Final Architecture Decisions
+## 1. Final Architecture Decisions
 
 | Decision | Choice | Why |
 | :--- | :--- | :--- |
-| Media & Modalities | **Image search** with **Text + Reference Image upload + Sketch canvas** (weighted multimodal fusion) | Covers all query modalities suggested by the assignment in a single shared vector space. |
-| Retrieval Core | **PyTorch `openai/clip-vit-base-patch32`** (`transformers` `CLIPModel` + `CLIPProcessor`) | **Exact 100% alignment** between offline GPU indexing and local inference (switched from quantized ONNX to eliminate quantization/preprocessing drift). |
-| Sketch Retrieval | **Zero-shot CLIP SBIR** (flatten transparency onto white, ignore blank canvas, encode with `CLIPModel.get_image_features`) | Zero extra model/disk; handles colored shapes & sketch+text combos cleanly. |
-| Dataset & Index | **COCO `val2017` (5,000 images)**, **embeddings-only** (`float16` `embeddings.npy`: 5.12 MB + `metadata.json`: 1.48 MB) | Official public CDN URLs (`images.cocodataset.org`), real human captions, no bundled JPEGs, hosted publicly on HF Hub (`namkiett/ir-coco-val2017-clip`) with auto-download fallback. |
-| Offline Indexing | **Google Colab CLI (`colab run --gpu T4`)** running `scripts/colab_build_coco_index.py` (86.0 s total) | Fast GPU encoding with zero local CUDA driver mismatch; HF token stayed local (downloaded index, stopped VM, uploaded locally). |
+| Text & Photo Backbone | **PyTorch `openai/clip-vit-base-patch32`** (`transformers` `CLIPModel` + `CLIPProcessor`) | Exact 100% alignment between Colab T4 offline index and local inference (4-decimal-place verified). |
+| Sketch Shape Backbone | **`facebook/dinov2-small` on inverted Canny edge maps** + tight stroke auto-crop & `MinFilter(3)` thickening | Best zero-training SBIR shape/contour accuracy among ranked methods; avoids extra local deps (`cv2.Canny` runs only on Colab). |
+| Multimodal Fusion | **Per-modality z-score standardized late score fusion** | Prevents DINOv2's wider cosine range from drowning out CLIP scores when combining text/image + sketch. |
+| Dataset & Index | **COCO `val2017` (5,000 images)**, **embeddings-only** (`embeddings.npy`: 5.12 MB, `edge_embeddings.npy`: 3.84 MB, `metadata.json`: 1.48 MB) | Official public CDN URLs, no bundled JPEGs, hosted publicly on HF Hub with auto-download fallback. |
+| Offline Indexing | **Google Colab CLI (`colab run --gpu T4`)** — 86.0 s (CLIP) + 104.9 s (DINOv2) | Fast GPU encoding; HF token stays local (download outputs, stop VM, upload locally). |
 | App Stack | **Gradio** pure-Python UI managed with **`uv`** (Python 3.12) | Single command to run, built-in `Sketchpad` and `Gallery`. |
 | Report | **LaTeX** (`report/main.tex` importing `report/content/*.tex`), compiled to `report/main.pdf` | Modular academic report format. |
 
-## 3. Verification Summary
+## 2. Verification Summary
 
-- **Colab vs. Local Score Alignment**: Query `"red sports car on road"` matched to **4 decimal places** (`0.2806`, `0.2680`, `0.2593`).
-- **Latency (CPU, 5,000 images)**: Cold-start query `~9–10 s` (one-time weight load); warm queries **`15–31 ms`**.
-- **Integrated Browser**: Verified initial 12 COCO thumbnails, `"cute cat portrait"` (`0.2845`), details panel metadata/source links, `"baseball player swinging bat"` (`0.3285`, `31 ms`), and clean details reset on new queries with zero broken images.
+- **Colab vs. Local Score Alignment**: `"red sports car on road"` matched to **4 decimal places** (`0.2806`, `0.2680`, `0.2593`).
+- **DINOv2 Edge Self-Check (Colab T4)**: Index `0` matched itself at `1.0000`.
+- **Warm Query Latency (CPU, 5,000 images)**: CLIP **`15–31 ms`**, DINOv2 sketch **`81 ms`**.
+- **Integrated Browser Tests**:
+  - `"cute cat portrait"` → top 5 cat portraits (`0.285`–`0.269`), full metadata/source panel verified.
+  - `"baseball player swinging bat"` (`31 ms`) → top 5 baseball shots (`0.329`–`0.312`), stale details cleared cleanly.
+  - Freehand clock sketch (no text, `DINOv2 edge cosine`) → round clock **#5/5,000** (`0.522`), stop sign #2 (`0.555`).
+  - Freehand clock sketch + `"wall clock"` (`z-score fusion`) → **9 of top 12 results are clocks** (`6.844` cuckoo clock, `6.571` round clock).
 
-## 4. AI Tools Disclosure
+## 3. AI Tools Disclosure
 
-- **Antigravity (Google DeepMind coding assistant)**: Used for architecture design, writing Python code (`clip_encoder.py`, `app.py`, `colab_build_coco_index.py`, tests, packager), running Colab CLI indexing & Hugging Face upload, testing in the integrated browser, drafting documentation/LaTeX report, and managing incremental GitHub commits.
-- **Retrieval Core**: Open-source **`openai/clip-vit-base-patch32`** (PyTorch + Hugging Face `transformers`) with **NumPy** cosine similarity. No proprietary search API is used.
+- **Antigravity (Google DeepMind coding assistant)**: Architecture & SBIR trade-off research, Python implementation (`clip_encoder.py`, `app.py`, Colab scripts, tests, packager), Colab CLI orchestration & HF upload, integrated browser verification, documentation/LaTeX report, and incremental GitHub pushes.
+- **Retrieval Core**: Open-source **`openai/clip-vit-base-patch32`** and **`facebook/dinov2-small`** (PyTorch + Hugging Face `transformers`) with **NumPy** cosine similarity and z-score fusion.

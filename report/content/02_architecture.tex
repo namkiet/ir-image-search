@@ -1,29 +1,27 @@
 \section{Architecture and Retrieval Core}
 
-\subsection{Exact-Match PyTorch CLIP ViT-B/32}
-Initially, a quantized (\texttt{int8}) ONNX export (\texttt{Xenova/clip-vit-base-patch32}) was prototyped for local inference. However, to guarantee \textbf{100\% numerical and preprocessing alignment} with the GPU-encoded offline index, both offline indexing and local inference now use the exact same \textbf{PyTorch \texttt{openai/clip-vit-base-patch32}} model and Hugging Face \texttt{CLIPProcessor}:
+\subsection{Dual-Backbone Design: CLIP + DINOv2 on Edge Maps}
+After comparing zero-training sketch-based image retrieval (SBIR) options (zero-shot CLIP, edge-map CLIP, DINOv2 on edge maps, and classical Canny+HOG), we adopted a \textbf{dual-backbone architecture}:
 
 \begin{itemize}
-    \item \textbf{Shared 512-d embedding space:} Text queries, uploaded reference photos, and user sketches are projected into the same 512-dimensional vector space (\texttt{BaseModelOutputWithPooling.pooler\_output} in \texttt{transformers 5.x}).
-    \item \textbf{Zero-shot sketch-based image retrieval (SBIR):} Transparent sketch layers from Gradio's \texttt{Sketchpad} are composited onto a solid white background so dark strokes remain visible. Blank canvases (pixel standard deviation $< 2.0$) are ignored. Non-blank sketches pass directly through CLIP's vision encoder without requiring a separate sketch model.
-    \item \textbf{Limitation:} Because CLIP is pretrained on photo--caption pairs rather than line drawings, zero-shot sketch queries work best for colored shapes or when combined with a short text hint.
+    \item \textbf{Semantic backbone (\texttt{openai/clip-vit-base-patch32}):} Exact PyTorch model and \texttt{CLIPProcessor} shared between offline indexing and local inference (switched from quantized ONNX to guarantee 100\% numerical alignment). Encodes text queries and reference photos into 512-d vectors (\texttt{BaseModelOutputWithPooling.pooler\_output} in \texttt{transformers 5.x}).
+    \item \textbf{Shape/sketch backbone (\texttt{facebook/dinov2-small}):} Self-supervised ViT renowned for dense spatial geometry and contour retention. Encodes user sketches into 384-d vectors matched against inverted \textbf{Canny edge maps} (black edges on white background, matching Gradio's \texttt{Sketchpad} polarity) of all 5,000 COCO photos.
+    \item \textbf{Sketch preprocessing (\texttt{preprocess\_sketch}):} Flattens transparency onto white, crops tightly around drawn strokes (\texttt{gray < 240}) with 12\% padding into a square canvas to preserve aspect ratio, and gently thickens thin strokes via \texttt{MinFilter(3)} to match the dilated Canny edges.
 \end{itemize}
 
-\subsection{Multimodal Query Fusion and Similarity Ranking}
-Each active modality embedding $\mathbf{e}_m$ is L2-normalized and combined via a weighted sum:
+\subsection{Multimodal Query Fusion}
+Text and reference-image embeddings are L2-normalized and combined in CLIP space via weighted sum $\mathbf{q}_{\text{clip}}$. Because CLIP cosine scores ($\sim$0.15--0.35) and DINOv2 edge cosine scores ($\sim$0.10--0.85) lie on different scales, combining them raw lets one modality dominate. We therefore apply \textbf{per-modality z-score standardization} across all $N=5000$ images before late score fusion:
 \[
-    \mathbf{q} = \frac{\sum_{m \in M} w_m \, \hat{\mathbf{e}}_m}{\left\| \sum_{m \in M} w_m \, \hat{\mathbf{e}}_m \right\|_2}, \qquad M \subseteq \{\text{text}, \text{image}, \text{sketch}\}, \quad w_m > 0.
+    z(\mathbf{s}) = \frac{\mathbf{s} - \mu(\mathbf{s})}{\max(\sigma(\mathbf{s}), 10^{-6})}, \qquad
+    \mathbf{s}_{\text{final}} = w_{\text{clip}} \, z(\mathbf{E}_{\text{clip}} \hat{\mathbf{q}}_{\text{clip}}) + w_{\text{sketch}} \, z(\mathbf{E}_{\text{edge}} \hat{\mathbf{q}}_{\text{dino}}).
 \]
-Given the precomputed matrix $\mathbf{E} \in \mathbb{R}^{5000 \times 512}$ of L2-normalized catalog embeddings (stored as \texttt{float16}, cast to \texttt{float32} on load), cosine similarity across the entire catalog is a single vectorized matrix-vector product:
-\[
-    \mathbf{s} = \mathbf{E}\mathbf{q}.
-\]
-Results are optionally filtered by category and sorted in descending order to return the top-$K$ matches.
+When only one backbone is active, the raw cosine similarity vector is displayed directly.
 
 \subsection{Offline Colab T4 Indexing and Hugging Face Hosting}
-All 5,000 \textbf{COCO \texttt{val2017}} images were downloaded and encoded in \textbf{86.0 seconds} on a single Google Colab Tesla T4 GPU (\texttt{fp16}, batch size 128) via \texttt{scripts/colab\_build\_coco\_index.py}. Only two lightweight index files are persisted (zero raw images redistributed):
+Both row-aligned index matrices were encoded on a single Google Colab Tesla T4 GPU (\texttt{fp16}, batch size 128) and published to \url{https://huggingface.co/datasets/namkiett/ir-coco-val2017-clip}:
 \begin{itemize}
-    \item \texttt{embeddings.npy}: \textbf{5.12~MB} (\texttt{float16}, shape $5000 \times 512$, L2-normalized).
-    \item \texttt{metadata.json}: \textbf{1.48~MB} (caption titles, image dimensions, Flickr/COCO URLs).
+    \item \texttt{embeddings.npy}: \textbf{5.12~MB} (\texttt{float16}, $5000 \times 512$, built in \textbf{86.0~s}).
+    \item \texttt{edge\_embeddings.npy}: \textbf{3.84~MB} (\texttt{float16}, $5000 \times 384$, built in \textbf{104.9~s}).
+    \item \texttt{metadata.json}: \textbf{1.48~MB} (captions, resolutions, Flickr/COCO URLs).
 \end{itemize}
-Both files are published in the public Hugging Face dataset repository \url{https://huggingface.co/datasets/namkiett/ir-coco-val2017-clip}. When \texttt{data/} is missing locally, \texttt{ImageIndex.load()} downloads both files automatically via \texttt{hf\_hub\_download}.
+When any file is missing from \texttt{data/}, \texttt{ImageIndex.load()} downloads it automatically via \texttt{hf\_hub\_download}. Zero local OpenCV dependency is required because Canny edge extraction runs only on Colab.

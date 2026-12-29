@@ -9,30 +9,20 @@ uv sync
 # 2. Launch the Gradio web interface
 uv run python -m ir_search.app
 \end{lstlisting}
-Open \url{http://127.0.0.1:7860} in a browser. If \texttt{data/embeddings.npy} or \texttt{data/metadata.json} is not present locally, it is fetched automatically from Hugging Face Hub (\texttt{namkiett/ir-coco-val2017-clip}). On the first query, \texttt{openai/clip-vit-base-patch32} ($\sim$605~MB) is downloaded and cached locally.
+Open \url{http://127.0.0.1:7860} in a browser. Missing files in \texttt{data/} are downloaded automatically from Hugging Face Hub (\texttt{namkiett/ir-coco-val2017-clip}).
 
-To run the unit checks for normalization, multimodal fusion, and ranking:
+To run the unit checks (normalization, z-score, tight-crop sketch preprocessing, multimodal fusion, and ranking):
 \begin{lstlisting}[language=bash]
 uv run python tests/test_retrieval.py
 \end{lstlisting}
 
-To rebuild the 5,000-image COCO \texttt{val2017} index on Google Colab (Tesla T4 GPU):
+To rebuild both offline indexes on Google Colab (Tesla T4 GPU):
 \begin{lstlisting}[language=bash]
 colab run --gpu T4 --keep --session coco-clip --timeout 300 \
     scripts/colab_build_coco_index.py
-colab download -s coco-clip /content/embeddings.npy data/embeddings.npy
-colab download -s coco-clip /content/metadata.json data/metadata.json
-colab stop -s coco-clip
+colab run --gpu T4 --keep --session coco-dino --timeout 300 \
+    scripts/colab_build_dino_edge_index.py
 \end{lstlisting}
-
-\subsection{How to Use the Interface}
-\begin{enumerate}
-    \item On startup, the gallery renders an initial preview of the 5,000 indexed COCO \texttt{val2017} images.
-    \item Enter a \textbf{Text Query} (or click an example query), upload a \textbf{Reference Image}, or draw inside the \textbf{Sketch Canvas} tab.
-    \item Adjust the \textbf{Text}, \textbf{Image}, and \textbf{Sketch} weight sliders to control how strongly each modality contributes to the fused query vector.
-    \item Select \textbf{Top-K Results} ($4$--$24$) and click \textbf{Search}.
-    \item Click any result thumbnail to view its caption title, cosine similarity score, resolution, and direct COCO/Flickr source links.
-\end{enumerate}
 
 \subsection{Storage Footprint}
 \begin{table}[h]
@@ -41,11 +31,12 @@ colab stop -s coco-clip
         \toprule
         Component & Size \\
         \midrule
-        Precomputed index (\texttt{embeddings.npy}, \texttt{float16}, $5000 \times 512$) & 5.12 MB \\
+        CLIP photo index (\texttt{embeddings.npy}, \texttt{float16}, $5000 \times 512$) & 5.12 MB \\
+        DINOv2 edge index (\texttt{edge\_embeddings.npy}, \texttt{float16}, $5000 \times 384$) & 3.84 MB \\
         Index metadata (\texttt{metadata.json}, 5,000 entries) & 1.48 MB \\
         Raw bundled images (loaded from \texttt{images.cocodataset.org}) & 0 MB \\
-        Cached \texttt{openai/clip-vit-base-patch32} weights & $\sim$605 MB \\
+        Cached weights (\texttt{clip-vit-base-patch32} + \texttt{dinov2-small}) & $\sim$693 MB \\
         \bottomrule
     \end{tabular}
-    \caption{Storage footprint of the embeddings-only COCO \texttt{val2017} index and model.}
+    \caption{Storage footprint of the embeddings-only dual index and cached models.}
 \end{table}
