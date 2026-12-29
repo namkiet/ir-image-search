@@ -19,6 +19,15 @@ from ir_search.clip_encoder import (
     combine_embeddings,
 )
 
+# Use ZeroGPU automatically when deployed on Hugging Face Spaces; no-op locally
+try:
+    import spaces
+
+    _gpu = spaces.GPU(duration=30)
+except ImportError:
+    def _gpu(fn):
+        return fn
+
 EXAMPLE_QUERIES = [
     "sunset over the ocean",
     "cute cat portrait",
@@ -60,6 +69,7 @@ def build_app() -> gr.Blocks:
     index = ImageIndex.load()
     categories = ["All", *index.categories]
 
+    @_gpu
     def run_search(
         text_query: str,
         ref_image: Image.Image | None,
