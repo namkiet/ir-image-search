@@ -15,23 +15,22 @@ uv sync && uv run python -m ir_search.app
 Open \url{http://127.0.0.1:7860}. Missing files under \texttt{data/} download automatically from Hugging Face Hub. Note that Hugging Face's free tier requires ZeroGPU for Gradio Spaces (daily run quota applies), whereas local execution runs strictly on CPU with no quota.
 
 \subsection{Storage Footprint}
-\begin{table}[ht]
+\begin{table}[H]
     \centering
     \small
-    \resizebox{\linewidth}{!}{%
-    \begin{tabular}{@{}lr@{\hspace{1.8em}}lr@{}}
+    \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}X r@{\hspace{2.2em}}>{\raggedright\arraybackslash}X r@{}}
         \toprule
         Component & Size & Component & Size \\
         \midrule
         \texttt{embeddings.npy} ($5000 \times 512$, \texttt{fp16}) & 5.12 MB & Raw bundled images & 0 MB \\
-        \texttt{edge\_embeddings.npy} ($5000 \times 384$, \texttt{fp16}) & 3.84 MB & Cached CLIP weights & $\sim$605 MB \\
-        \texttt{metadata.json} (5,000 captions/URLs) & 1.48 MB & Cached DINOv2-small weights & $\sim$88 MB \\
+        \texttt{metadata.json} (5,000 captions/URLs) & 1.48 MB & Cached CLIP weights & $\sim$605 MB \\
+        \textbf{Total offline index} & \textbf{6.60 MB} & Extra sketch model & \textbf{0 MB} \\
         \bottomrule
-    \end{tabular}}
-    \caption{Compact embeddings-only storage footprint (10.44~MB index total) vs.\ cached local model weights.}
+    \end{tabularx}
+    \caption{Storage footprint after removing DINOv2 (down from 10.44~MB index / 693~MB cached weights).}
 \end{table}
 
 \subsection{Retrieval Core Attribution and AI Tools Disclosure}
-Open-source libraries and datasets used: CLIP ViT-B/32~\cite{radford2021clip}, DINOv2-small~\cite{oquab2024dinov2}, PyTorch, Hugging Face \texttt{transformers} and \texttt{huggingface\_hub}, Pillow, NumPy, OpenCV (Colab Canny indexing only), Gradio~\cite{abid2019gradio}, and \textbf{COCO \texttt{val2017}}~\cite{lin2014coco}. No proprietary search API is used.
+Open-source libraries and datasets used: CLIP ViT-B/32~\cite{radford2021clip}, PyTorch, Hugging Face \texttt{transformers} and \texttt{huggingface\_hub}, Pillow, NumPy, Gradio~\cite{abid2019gradio}, and \textbf{COCO \texttt{val2017}}~\cite{lin2014coco} (plus \emph{Quick, Draw!} and OpenCV on Colab for benchmarking only; DINOv2~\cite{oquab2024dinov2} and Canny~\cite{canny1986edge} were evaluated and removed). No proprietary search API is used.
 
 \textbf{AI tools disclosure:} \textbf{Antigravity (Google DeepMind coding assistant)} was used in an \textbf{assistive role only} to draft Python code, Colab indexing scripts, formatting, and initial documentation; \textbf{all architecture decisions, model and trade-off selections, verification, and final review were made by the author} (Trinh Vo Nam Kiet).

@@ -1,7 +1,7 @@
-\section{Benchmarks, Comparisons, and Verification}
+\section{Benchmarks, Audit, and Verification}
 
 \subsection{Quantitative Benchmark of Zero-Training SBIR Methods}
-State-of-the-art learned zero-shot SBIR frameworks such as \textbf{Sketch\_LVM}~\cite{sain2023clip} and \textbf{ZSE-SBIR}~\cite{lin2023zsesbir} achieve strong mAP on \emph{Sketchy} and \emph{TU-Berlin}, but require training or task-specific checkpoints. We benchmarked all four \textbf{zero-training} candidates using \textbf{200 real human sketches} from Google \emph{Quick, Draw!} (10 classes $\times$ 20: \emph{cat, dog, bicycle, bus, airplane, clock, chair, cup, umbrella, banana}) against all \textbf{5,000 COCO \texttt{val2017} images}~\cite{lin2014coco} with COCO instance annotations on Colab Tesla T4.
+Learned zero-shot SBIR frameworks (\textbf{Sketch\_LVM}~\cite{sain2023clip}, \textbf{ZSE-SBIR}~\cite{lin2023zsesbir}) require training or task-specific checkpoints. We benchmarked four \textbf{zero-training} candidates using \textbf{200 real human sketches} from Google \emph{Quick, Draw!} (10 classes $\times$ 20: \emph{cat, dog, bicycle, bus, airplane, clock, chair, cup, umbrella, banana}) against all \textbf{5,000 COCO \texttt{val2017} images}~\cite{lin2014coco} using COCO instance annotations on Colab Tesla T4.
 
 \begin{table}[H]
     \centering
@@ -10,20 +10,23 @@ State-of-the-art learned zero-shot SBIR frameworks such as \textbf{Sketch\_LVM}~
         \toprule
         Method & Hit@1 & P@10 & R@50 & mAP@100 & Extra Index \\
         \midrule
-        \textbf{Zero-shot CLIP (raw sketch vs.\ photo)} & 10.5\% & \textbf{12.0\%} & \textbf{3.1\%} & \textbf{3.73\%} & 0 MB \\
+        \textbf{Zero-shot CLIP (raw sketch, final)} & 10.5\% & \textbf{12.0\%} & \textbf{3.1\%} & \textbf{3.73\%} & \textbf{0 MB} \\
         Edge-Map CLIP (CLIP on Canny edges) & \textbf{11.5\%} & 9.8\% & 2.7\% & 1.85\% & +5.12 MB \\
         Edge + HOG (SHoG~\cite{eitz2011sbir}, 1764-d) & 6.0\% & 5.5\% & 1.4\% & 0.83\% & +17.64 MB \\
-        DINOv2-small + Canny \emph{(deployed)} & 8.0\% & 5.4\% & 1.7\% & 0.72\% & +3.84 MB* \\
+        DINOv2-small + Canny \emph{(removed)} & 8.0\% & 5.4\% & 1.7\% & 0.72\% & +3.84 MB* \\
+        \midrule
+        \emph{Random-chance baseline} & \emph{4.5\%} & \emph{4.5\%} & \emph{1.0\%} & -- & -- \\
+        \emph{Text ceiling (\texttt{``a sketch of <cls>''})} & -- & \emph{76.0\%} & -- & -- & -- \\
         \bottomrule
     \end{tabularx}
-    \caption{Measured zero-training SBIR benchmark: 200 \emph{Quick, Draw!} sketches $\times$ 5,000 COCO \texttt{val2017} images (*~plus 88.2~MB model weights; \texttt{fp16} index size; HOG avg.\ CPU query time: 3.09~ms).}
+    \caption{Measured zero-training SBIR benchmark: 200 \emph{Quick, Draw!} sketches $\times$ 5,000 COCO \texttt{val2017} images (*~plus 88.2~MB weights; \texttt{fp16} sizes). Oracle-perfect R@50 is 29.0\% because common classes contain up to 580 images.}
     \label{tab:sbir-compare}
 \end{table}
 
-\textbf{Key finding:} While DINOv2-small excels at aligned contour matching (clock example below), \textbf{zero-shot CLIP achieves 5.2$\times$ higher mAP@100 (3.73\% vs.\ 0.72\%)} and \textbf{2.2$\times$ higher P@10 (12.0\% vs.\ 5.4\%)} on isolated \emph{Quick, Draw!} doodles against cluttered COCO scenes, with zero extra storage. Canny background clutter overwhelms DINOv2's global \texttt{[CLS]} vector, whereas CLIP recognizes object semantics directly from line drawings. \emph{Edge-Map CLIP} leads Hit@1 (11.5\%); classical HOG yields the lowest Hit@1 (6.0\%) and largest index (17.64~MB).
+\textbf{Forensic audit (why raw scores appear low):} We verified that both COCO instance and caption annotations share the \textbf{exact same 5,000-image order} (no alignment bug), and CLIP's \textbf{10-way zero-shot sketch classification accuracy is 74.0\%} on plain sketches (vs.\ 68.0\% with \texttt{MinFilter(3)}, which hurt \emph{clock} from 75\% to 25\%). Thus low P@10 reflects the genuine \textbf{sketch-to-photo modality gap} (sketch embeddings cluster away from cluttered RGB photos; text ceiling is 76.0\% vs.\ 12.7\% plain sketch P@10). DINOv2 beat CLIP on clean-sky \emph{airplane} (36\% vs.\ 8\%) but collapsed to 0--2\% on cluttered indoor/street classes; we therefore removed DINOv2 and \texttt{MinFilter(3)} completely.
 
 \subsection{Final System Benchmark (Measured)}
-Table~\ref{tab:final-bench} reports measured latency and storage of the \textbf{final deployed dual-backbone system} across all \textbf{5,000 COCO \texttt{val2017} images} on local CPU. Using identical PyTorch CLIP ViT-B/32 weights on Colab T4 and local CPU produced a \textbf{4-decimal-place exact score match} on \emph{``red sports car on road''} (\texttt{0.2806}, \texttt{0.2680}, \texttt{0.2593}); the DINOv2 edge index self-check matched index~0 at \texttt{1.0000}.
+Table~\ref{tab:final-bench} reports measured latency and size of the \textbf{final unified CLIP system} across all \textbf{5,000 COCO \texttt{val2017} images} on local CPU. Colab T4 and local CPU scores matched to \textbf{4 decimal places} (\emph{``red sports car on road''}: \texttt{0.2806}, \texttt{0.2680}, \texttt{0.2593}).
 
 \begin{table}[H]
     \centering
@@ -32,38 +35,38 @@ Table~\ref{tab:final-bench} reports measured latency and storage of the \textbf{
         \toprule
         Workload (5,000 COCO \texttt{val2017} images) & Index Size & Cold Start & Warm CPU Latency \\
         \midrule
-        CLIP text / photo search (\texttt{fp16}, $5000 \times 512$) & 5.12 MB & 9.08 s & 15 ms \\
-        DINOv2-small sketch search (\texttt{fp16}, $5000 \times 384$) & 3.84 MB & 19.18 s & 81 ms \\
-        Z-score fused text + sketch query & 10.44 MB* & -- & 96 ms \\
+        CLIP text search (\texttt{fp16}, $5000 \times 512$) & 5.12 MB & 9.08 s & 15 ms \\
+        CLIP sketch search (auto-cropped RGB) & 5.12 MB & 40.29 s & 289 ms \\
+        CLIP fused text + sketch query & 6.60 MB* & -- & 201 ms \\
         \bottomrule
     \end{tabularx}
-    \caption{Measured latency and index size of the final deployed system (*~includes 1.48~MB \texttt{metadata.json}). Colab T4 offline build time: 86.0~s (CLIP) + 104.9~s (DINOv2 edges).}
+    \caption{Measured latency and storage of the final unified CLIP system (*~includes 1.48~MB \texttt{metadata.json}). Colab T4 offline index build time: 86.0~s.}
     \label{tab:final-bench}
 \end{table}
 
-\subsection{Qualitative Results and Integrated Browser Verification}
-All unit checks in \texttt{tests/test\_retrieval.py} pass. Table~\ref{tab:samples} lists exact top-1 scores from verified queries. On the \textbf{Sketch Canvas}, a freehand circle with two clock hands retrieved a round clock at rank~\#5 without text; fusing with \emph{``wall clock''} promoted clocks to \textbf{9 of the top 12 results}. The live Hugging Face Space (\url{https://namkiett-ir-image-search.hf.space}) also passed verification with all 12 initial COCO thumbnails loading over HTTPS (\texttt{HTTP 200}), example queries removed, and the weights accordion collapsed.
+\subsection{Qualitative Results and Verification}
+All unit checks in \texttt{tests/test\_retrieval.py} pass (normalization, color-preserving tight-crop sketch preprocessing, fusion, and ranking). Table~\ref{tab:samples} lists exact top-1 scores from verified queries. Notably, on the exact same circle-and-hands clock sketch with \textbf{zero text}, unified CLIP returned \textbf{3/3 clocks at the top} (\texttt{0.7771}, \texttt{0.7678}, \texttt{0.7659}); fusing with \emph{``wall clock''} returned \textbf{5/5 clocks} (\texttt{0.6264}--\texttt{0.6099}). The live Hugging Face Space (\url{https://namkiett-ir-image-search.hf.space}) also passed verification with 12/12 HTTPS thumbnails (\texttt{HTTP 200}), example queries removed, and the weights accordion collapsed.
 
 \begin{table}[H]
     \centering
     \small
-    \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{5.2cm} c >{\raggedright\arraybackslash}X r@{}}
+    \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{4.9cm} c >{\raggedright\arraybackslash}X r@{}}
         \toprule
         Query & Mode & Top-1 Result & Score \\
         \midrule
-        \emph{``cute cat portrait''} & CLIP cosine & Cat outside looking straight ahead & \texttt{0.2845} \\
-        \emph{``baseball player swinging bat''} & CLIP cosine & Man stands poised with a baseball bat & \texttt{0.3285} \\
-        \emph{``red sports car on road''} & CLIP cosine & Street filled with traffic next to a building & \texttt{0.2806} \\
-        Clock sketch (no text) & DINOv2 edge & Round clock (ranked \#5 of 5,000) & \texttt{0.5220} \\
-        Clock sketch + \emph{``wall clock''} & z-score fusion & Cuckoo clock mounted on a wall (9/12 clocks) & \texttt{6.8440} \\
+        \emph{``cute cat portrait''} & CLIP text & Cat outside looking straight ahead & \texttt{0.2845} \\
+        \emph{``baseball player swinging bat''} & CLIP text & Man stands poised with a baseball bat & \texttt{0.3285} \\
+        \emph{``red sports car on road''} & CLIP text & Street filled with traffic next to a building & \texttt{0.2806} \\
+        Clock sketch (no text) & CLIP sketch & Large clock tower lit up at night (3/3 clocks) & \texttt{0.7771} \\
+        Clock sketch + \emph{``wall clock''} & CLIP fusion & Old wooden clock attached to the wall (5/5 clocks) & \texttt{0.6264} \\
         \bottomrule
     \end{tabularx}
-    \caption{Exact top-1 scores from verified queries across all 5,000 COCO \texttt{val2017} images.}
+    \caption{Exact top-1 cosine scores across all 5,000 COCO \texttt{val2017} images (unified CLIP ViT-B/32).}
     \label{tab:samples}
 \end{table}
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.56\linewidth]{figures/ui_screenshot.png}
-    \caption{Integrated browser test combining a freehand clock sketch with \emph{``wall clock''} via DINOv2 + CLIP z-score fusion (captured prior to hiding example chips and collapsing the weights accordion by default).}
+    \includegraphics[width=0.58\linewidth]{figures/ui_screenshot.png}
+    \caption{Earlier integrated browser screenshot demonstrating the Gradio Sketchpad and result gallery layout (captured before removing DINOv2, hiding example chips, and collapsing the weights accordion).}
 \end{figure}

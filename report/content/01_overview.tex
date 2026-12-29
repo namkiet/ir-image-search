@@ -1,10 +1,10 @@
 \section{System Overview}
 
-The assignment asks for an interactive interface that lets users submit queries and browse retrieved images or videos using text, sketch, or combined modalities. Our system focuses on \textbf{image retrieval} across 5,000 COCO \texttt{val2017} images~\cite{lin2014coco} and supports four query modes in one interface:
+The assignment asks for an interactive interface that lets users submit queries and browse retrieved images or videos using text, sketch, or combined modalities. Our system focuses on \textbf{image retrieval} across 5,000 COCO \texttt{val2017} images~\cite{lin2014coco} and supports four query modes in one unified CLIP~\cite{radford2021clip} embedding space:
 \begin{itemize}
-    \item \textbf{Text query:} Natural-language descriptions encoded with CLIP~\cite{radford2021clip} (e.g., \emph{``cute cat portrait''} or \emph{``baseball player swinging bat''}).
+    \item \textbf{Text query:} Natural-language descriptions (e.g., \emph{``cute cat portrait''} or \emph{``baseball player swinging bat''}).
     \item \textbf{Reference image upload:} Upload or paste a photo from the clipboard to retrieve visually and semantically similar images.
-    \item \textbf{Freehand sketch canvas:} Draw shapes on Gradio's built-in \texttt{Sketchpad}, automatically cropped and matched by DINOv2~\cite{oquab2024dinov2} against inverted Canny edge maps~\cite{canny1986edge}.
-    \item \textbf{Combined multimodal query:} Combine text, reference image, and sketch with adjustable per-modality weights ($w_{\text{text}}, w_{\text{image}}, w_{\text{sketch}} \in [0, 2]$), placed inside a collapsible \emph{Multimodal Weights \& Filters} accordion to keep the default UI uncluttered.
+    \item \textbf{Freehand sketch canvas:} Draw black-and-white or colored shapes on Gradio's built-in \texttt{Sketchpad}, automatically cropped into a square canvas and encoded directly by CLIP.
+    \item \textbf{Combined multimodal query:} Combine text, reference image, and sketch with adjustable per-modality weights ($w_{\text{text}}, w_{\text{image}}, w_{\text{sketch}} \in [0, 2]$), tucked inside a collapsible \emph{Multimodal Weights \& Filters} accordion by default to keep the interface clean.
 \end{itemize}
-Users can browse the catalog without a query, adjust the top-$K$ result count ($K \in [4, 24]$), filter by category, and click any thumbnail to inspect its caption title, similarity score (or fused z-score), resolution, and direct COCO/Flickr source links.
+Users can browse the catalog without a query, adjust the top-$K$ result count ($K \in [4, 24]$), filter by category, and click any thumbnail to inspect its caption title, cosine similarity score, resolution, and direct COCO/Flickr source links.
