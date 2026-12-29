@@ -1,12 +1,12 @@
 \section{Architecture and Retrieval Core}
 
-\subsection{Quantized ONNX CLIP ViT-B/32}
-Instead of relying on a heavy PyTorch installation or a proprietary search API, the retrieval core uses the open-source \textbf{CLIP ViT-B/32} dual-encoder architecture exported as quantized (\texttt{int8}) ONNX models (\texttt{Xenova/clip-vit-base-patch32}) executed locally on CPU via \textbf{ONNX Runtime}:
+\subsection{Exact-Match PyTorch CLIP ViT-B/32}
+Initially, a quantized (\texttt{int8}) ONNX export (\texttt{Xenova/clip-vit-base-patch32}) was prototyped for local inference. However, to guarantee \textbf{100\% numerical and preprocessing alignment} with the GPU-encoded offline index, both offline indexing and local inference now use the exact same \textbf{PyTorch \texttt{openai/clip-vit-base-patch32}} model and Hugging Face \texttt{CLIPProcessor}:
 
 \begin{itemize}
-    \item \textbf{Text encoder:} Tokenized with Hugging Face \texttt{tokenizers} (max length 77, CLIP EOS/PAD token ID 49407), producing a 512-dimensional vector.
-    \item \textbf{Vision encoder:} Images (photos or sketches) are converted to RGB, resized (shorter side 224 px, bicubic), center-cropped to $224 \times 224$, normalized with CLIP channel mean/std, and projected into the same 512-dimensional space.
-    \item \textbf{Sketch handling:} Transparent sketch layers are composited onto a solid white background so dark strokes remain visible to CLIP; untouched blank canvases are detected by pixel standard deviation and ignored.
+    \item \textbf{Shared 512-d embedding space:} Text queries, uploaded reference photos, and user sketches are projected into the same 512-dimensional vector space (\texttt{BaseModelOutputWithPooling.pooler\_output} in \texttt{transformers 5.x}).
+    \item \textbf{Zero-shot sketch-based image retrieval (SBIR):} Transparent sketch layers from Gradio's \texttt{Sketchpad} are composited onto a solid white background so dark strokes remain visible. Blank canvases (pixel standard deviation $< 2.0$) are ignored. Non-blank sketches pass directly through CLIP's vision encoder without requiring a separate sketch model.
+    \item \textbf{Limitation:} Because CLIP is pretrained on photo--caption pairs rather than line drawings, zero-shot sketch queries work best for colored shapes or when combined with a short text hint.
 \end{itemize}
 
 \subsection{Multimodal Query Fusion and Similarity Ranking}
@@ -14,16 +14,16 @@ Each active modality embedding $\mathbf{e}_m$ is L2-normalized and combined via 
 \[
     \mathbf{q} = \frac{\sum_{m \in M} w_m \, \hat{\mathbf{e}}_m}{\left\| \sum_{m \in M} w_m \, \hat{\mathbf{e}}_m \right\|_2}, \qquad M \subseteq \{\text{text}, \text{image}, \text{sketch}\}, \quad w_m > 0.
 \]
-Given the precomputed matrix $\mathbf{E} \in \mathbb{R}^{N \times 512}$ of L2-normalized catalog embeddings, cosine similarity for all indexed items is computed in one vectorized matrix-vector product:
+Given the precomputed matrix $\mathbf{E} \in \mathbb{R}^{5000 \times 512}$ of L2-normalized catalog embeddings (stored as \texttt{float16}, cast to \texttt{float32} on load), cosine similarity across the entire catalog is a single vectorized matrix-vector product:
 \[
     \mathbf{s} = \mathbf{E}\mathbf{q}.
 \]
-Results are optionally filtered by category and sorted in descending order of cosine similarity to return the top-$K$ matches.
+Results are optionally filtered by category and sorted in descending order to return the top-$K$ matches.
 
-\subsection{Embeddings-Only Index Strategy}
-Rather than bundling hundreds of JPEG files inside the repository and submission ZIP, the index stores \emph{only}:
+\subsection{Offline Colab T4 Indexing and Hugging Face Hosting}
+All 5,000 \textbf{COCO \texttt{val2017}} images were downloaded and encoded in \textbf{86.0 seconds} on a single Google Colab Tesla T4 GPU (\texttt{fp16}, batch size 128) via \texttt{scripts/colab\_build\_coco\_index.py}. Only two lightweight index files are persisted (zero raw images redistributed):
 \begin{itemize}
-    \item \texttt{data/embeddings.npy}: \texttt{Float32} matrix of shape $(N, 512)$, L2-normalized.
-    \item \texttt{data/metadata.json}: Item titles, categories, resolutions, query seeds, and verified HTTPS thumbnail/page URLs from Wikimedia Commons.
+    \item \texttt{embeddings.npy}: \textbf{5.12~MB} (\texttt{float16}, shape $5000 \times 512$, L2-normalized).
+    \item \texttt{metadata.json}: \textbf{1.48~MB} (caption titles, image dimensions, Flickr/COCO URLs).
 \end{itemize}
-During indexing (\texttt{scripts/build\_index.py}), every URL is fetched, verified as HTTP 200, decoded with Pillow, and encoded in memory before being discarded. Thumbnails load directly over HTTPS when a user browses results.
+Both files are published in the public Hugging Face dataset repository \url{https://huggingface.co/datasets/namkiett/ir-coco-val2017-clip}. When \texttt{data/} is missing locally, \texttt{ImageIndex.load()} downloads both files automatically via \texttt{hf\_hub\_download}.

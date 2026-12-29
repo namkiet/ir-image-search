@@ -2,16 +2,16 @@
 
 \subsection{Open-Source Retrieval Core and Data Sources}
 \begin{itemize}
-    \item \textbf{Model:} \texttt{Xenova/clip-vit-base-patch32} (quantized ONNX export of OpenAI's \texttt{clip-vit-base-patch32}).
-    \item \textbf{Inference Runtime:} \texttt{onnxruntime} (CPU Execution Provider).
-    \item \textbf{Tokenization \& Preprocessing:} \texttt{tokenizers}, \texttt{Pillow}, \texttt{NumPy}, and \texttt{huggingface\_hub}.
+    \item \textbf{Model:} \texttt{openai/clip-vit-base-patch32} (PyTorch via Hugging Face \texttt{transformers}).
+    \item \textbf{Runtime \& Utilities:} \texttt{torch}, \texttt{transformers}, \texttt{huggingface\_hub}, \texttt{Pillow}, and \texttt{NumPy}.
     \item \textbf{User Interface:} \texttt{Gradio} (pure-Python web UI, \texttt{Sketchpad}, and \texttt{Gallery}).
-    \item \textbf{Image Catalog Source:} \href{https://commons.wikimedia.org}{Wikimedia Commons} public MediaWiki API (only metadata and thumbnail URLs are stored in the repository).
+    \item \textbf{Dataset Source:} \href{https://cocodataset.org}{COCO \texttt{val2017}} (5,000 validation images and captions; URLs point to \texttt{images.cocodataset.org} and Flickr originals).
+    \item \textbf{Offline Index Host:} \url{https://huggingface.co/datasets/namkiett/ir-coco-val2017-clip} (encoded on Google Colab Tesla T4 GPU).
 \end{itemize}
 
 \subsection{AI Tools Disclosure}
 In accordance with the assignment policy, the following AI tool was used during development:
 \begin{itemize}
-    \item \textbf{Antigravity (Google DeepMind coding assistant):} Used to refine architecture trade-offs (disk footprint comparison, embeddings-only indexing, quantized ONNX selection), generate Python source code (\texttt{clip\_onnx.py}, \texttt{build\_index.py}, \texttt{app.py}, unit tests), draft this LaTeX report and documentation, test the live Gradio app in an integrated browser, and organize incremental GitHub commits.
+    \item \textbf{Antigravity (Google DeepMind coding assistant):} Used to evaluate architecture trade-offs (ONNX vs.\ exact PyTorch alignment, embeddings-only indexing, storage footprint), write source code (\texttt{clip\_encoder.py}, \texttt{app.py}, \texttt{colab\_build\_coco\_index.py}, unit tests, packager), run the Colab CLI indexing job and Hugging Face upload, verify the running Gradio interface in an integrated browser, draft this LaTeX report and documentation, and manage incremental GitHub commits.
 \end{itemize}
-No external paid or proprietary search API is used at query time; all query encoding and cosine-similarity ranking run locally.
+No proprietary or paid search API is used at query time; all query encoding and cosine-similarity ranking run locally.

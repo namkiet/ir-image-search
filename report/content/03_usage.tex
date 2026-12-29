@@ -1,7 +1,7 @@
-\section{Setup, Usage, and Disk Footprint}
+\section{Setup, Usage, and Storage Footprint}
 
 \subsection{Setup and Running}
-The project uses \texttt{uv} with Python 3.12 for reproducible, lightweight dependency management:
+The project uses \texttt{uv} with Python 3.12 for reproducible dependency management:
 \begin{lstlisting}[language=bash]
 # 1. Install dependencies (creates .venv with Python 3.12)
 uv sync
@@ -9,40 +9,43 @@ uv sync
 # 2. Launch the Gradio web interface
 uv run python -m ir_search.app
 \end{lstlisting}
-Open \url{http://127.0.0.1:7860} in a browser. On the first search query, the quantized ONNX CLIP models ($\sim$150--170 MB) are downloaded and cached automatically in the local Hugging Face cache directory.
+Open \url{http://127.0.0.1:7860} in a browser. If \texttt{data/embeddings.npy} or \texttt{data/metadata.json} is not present locally, it is fetched automatically from Hugging Face Hub (\texttt{namkiett/ir-coco-val2017-clip}). On the first query, \texttt{openai/clip-vit-base-patch32} ($\sim$605~MB) is downloaded and cached locally.
 
-To run the lightweight unit checks for normalization, image preprocessing, multimodal fusion, and ranking:
+To run the unit checks for normalization, multimodal fusion, and ranking:
 \begin{lstlisting}[language=bash]
 uv run python tests/test_retrieval.py
 \end{lstlisting}
 
-To rebuild the embeddings index from Wikimedia Commons:
+To rebuild the 5,000-image COCO \texttt{val2017} index on Google Colab (Tesla T4 GPU):
 \begin{lstlisting}[language=bash]
-uv run python scripts/build_index.py --per-category 20
+colab run --gpu T4 --keep --session coco-clip --timeout 300 \
+    scripts/colab_build_coco_index.py
+colab download -s coco-clip /content/embeddings.npy data/embeddings.npy
+colab download -s coco-clip /content/metadata.json data/metadata.json
+colab stop -s coco-clip
 \end{lstlisting}
 
 \subsection{How to Use the Interface}
 \begin{enumerate}
-    \item On startup, the gallery displays an initial preview of the indexed catalog.
-    \item Enter a \textbf{Text Query} (or click one of the example queries), upload a \textbf{Reference Image}, or draw inside the \textbf{Sketch Canvas} tab.
-    \item Adjust the \textbf{Text}, \textbf{Image}, and \textbf{Sketch} weight sliders to control how strongly each modality influences the fused query vector.
-    \item Optionally select a \textbf{Category Filter} and \textbf{Top-K Results} count, then click \textbf{Search}.
-    \item Click any thumbnail in the result gallery to inspect its metadata, similarity score, and Wikimedia Commons link.
+    \item On startup, the gallery renders an initial preview of the 5,000 indexed COCO \texttt{val2017} images.
+    \item Enter a \textbf{Text Query} (or click an example query), upload a \textbf{Reference Image}, or draw inside the \textbf{Sketch Canvas} tab.
+    \item Adjust the \textbf{Text}, \textbf{Image}, and \textbf{Sketch} weight sliders to control how strongly each modality contributes to the fused query vector.
+    \item Select \textbf{Top-K Results} ($4$--$24$) and click \textbf{Search}.
+    \item Click any result thumbnail to view its caption title, cosine similarity score, resolution, and direct COCO/Flickr source links.
 \end{enumerate}
 
 \subsection{Storage Footprint}
-Using quantized ONNX models and an embeddings-only index substantially reduces disk usage compared with a PyTorch + bundled-images setup:
 \begin{table}[h]
     \centering
     \begin{tabular}{@{}lr@{}}
         \toprule
-        Component & Approximate Size \\
+        Component & Size \\
         \midrule
-        Python 3.12 virtual environment (\texttt{gradio}, \texttt{onnxruntime}, etc.) & $\sim$350--450 MB \\
-        Cached quantized ONNX CLIP weights (\texttt{Xenova/clip-vit-base-patch32}) & $\sim$150--170 MB \\
-        Precomputed index (\texttt{embeddings.npy} + \texttt{metadata.json}) & $< 1$ MB \\
-        Source submission ZIP (no \texttt{.venv/} or model cache) & $< 3$ MB \\
+        Precomputed index (\texttt{embeddings.npy}, \texttt{float16}, $5000 \times 512$) & 5.12 MB \\
+        Index metadata (\texttt{metadata.json}, 5,000 entries) & 1.48 MB \\
+        Raw bundled images (loaded from \texttt{images.cocodataset.org}) & 0 MB \\
+        Cached \texttt{openai/clip-vit-base-patch32} weights & $\sim$605 MB \\
         \bottomrule
     \end{tabular}
-    \caption{Approximate storage footprint of the system.}
+    \caption{Storage footprint of the embeddings-only COCO \texttt{val2017} index and model.}
 \end{table}
