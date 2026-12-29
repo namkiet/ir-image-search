@@ -63,6 +63,8 @@ class ClipEncoder:
         )
         with torch.inference_mode():
             feats = self._model.get_text_features(**inputs)
+        if not isinstance(feats, torch.Tensor):
+            feats = feats.pooler_output
         return l2_normalize(feats[0].float().cpu().numpy())
 
     def encode_image(self, image: Image.Image) -> np.ndarray:
@@ -73,6 +75,8 @@ class ClipEncoder:
         inputs = self._processor(images=image.convert("RGB"), return_tensors="pt").to(self._device)
         with torch.inference_mode():
             feats = self._model.get_image_features(**inputs)
+        if not isinstance(feats, torch.Tensor):
+            feats = feats.pooler_output
         return l2_normalize(feats[0].float().cpu().numpy())
 
 
