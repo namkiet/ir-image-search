@@ -9,17 +9,23 @@ import gradio as gr
 import numpy as np
 from PIL import Image
 
-from ir_search.clip_encoder import ClipEncoder, ImageIndex, MODEL_REPO, combine_embeddings
+from ir_search.clip_encoder import (
+    ClipEncoder,
+    HF_INDEX_REPO,
+    ImageIndex,
+    MODEL_REPO,
+    combine_embeddings,
+)
 
 EXAMPLE_QUERIES = [
     "sunset over the ocean",
     "cute cat portrait",
     "red sports car on road",
-    "japanese temple pagoda",
+    "baseball player swinging bat",
     "fresh pizza or sushi",
-    "spiral galaxy in space",
-    "acoustic guitar music",
-    "autumn forest path",
+    "passenger train at station",
+    "dog playing on the beach",
+    "city street at night",
 ]
 
 
@@ -142,9 +148,10 @@ def build_app() -> gr.Blocks:
 
         gr.Markdown(
             f"# Interactive Multimodal Image Search\n"
-            f"Search **{len(index.metadata)}** curated Wikimedia Commons images using **text**, "
+            f"Search **{len(index.metadata)}** images from **COCO `val2017`** using **text**, "
             f"**reference image upload**, **freehand sketch**, or any **weighted combination**. "
-            f"Powered by local quantized ONNX CLIP (`{MODEL_REPO}`) with embeddings-only indexing."
+            f"Powered by local PyTorch CLIP (`{MODEL_REPO}`) with embeddings-only indexing "
+            f"([HF Dataset](https://huggingface.co/datasets/{HF_INDEX_REPO}))."
         )
 
         with gr.Row():
