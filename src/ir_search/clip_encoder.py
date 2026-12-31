@@ -10,7 +10,7 @@ import numpy as np
 from PIL import Image
 
 MODEL_REPO = "openai/clip-vit-base-patch32"
-HF_INDEX_REPO = "namkiett/ir-coco-val2017-clip"
+HF_INDEX_REPO = "namkiett/ir-coco-2017-full-clip"
 DEFAULT_DATA_DIR = Path(__file__).resolve().parents[2] / "data"
 
 

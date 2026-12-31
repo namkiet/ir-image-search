@@ -185,7 +185,7 @@ def build_app() -> gr.Blocks:
 
         gr.Markdown(
             f"# Interactive Multimodal Image Search\n"
-            f"Search **{len(index.metadata)}** images from **COCO `val2017`** using **text**, "
+            f"Search **{len(index.metadata):,}** images from **COCO 2017** (`train+val`) using **text**, "
             f"**reference image upload**, **freehand sketch**, or any **weighted combination** "
             f"in a single unified **CLIP ViT-B/32** (`{MODEL_REPO}`) embedding space "
             f"([HF Dataset](https://huggingface.co/datasets/{HF_INDEX_REPO}))."
