@@ -1,23 +1,83 @@
-# Video Demo Recording Script (~2 minutes)
+# Video Demo Script (~2 minutes) — Final Unified CLIP Build
 
-Follow these steps while screen-recording (e.g., OBS Studio or Windows Game Bar `Win + G`) and include the resulting `.mp4` inside `24125013.zip`.
+Synced verbatim with the current UI in `src/ir_search/app.py` (**5,000 COCO `val2017` images**, unified **`openai/clip-vit-base-patch32`**, no example chips, **Multimodal Weights & Filters** collapsed by default, server-side thumbnail fetching).
 
-1. **Startup (10s)**
-   - Show the terminal running `uv run python -m ir_search.app`.
-   - Open `http://127.0.0.1:7860` showing the initial catalog gallery.
-2. **Text Query (25s)**
-   - Type `sunset over the ocean` and click **Search**.
-   - Show the latency, modality summary, and ranked thumbnails.
-   - Click one result thumbnail to display its similarity score and Wikimedia Commons source link.
-3. **Category Filter & Another Query (20s)**
-   - Click an example query (`red sports car on road` or `cute cat portrait`).
-   - Switch **Category Filter** to a specific category (e.g. `animals`) and show filtered top-K results.
-4. **Sketch Query (30s)**
-   - Open the **Sketch Canvas** tab.
-   - Draw a simple shape (e.g., a yellow/orange sun or a simple cat/house/tree outline).
-   - Clear the text box (or keep a guiding phrase), adjust **Sketch Weight**, and click **Search**.
-5. **Combined Multimodal Query (25s)**
-   - Combine a **Text Query** (e.g., `night`) with a **Reference Image** upload or **Sketch**.
-   - Adjust the **Text Weight** and **Image/Sketch Weight** sliders and run **Search** to show how fusion shifts the ranking.
-6. **Wrap-Up (10s)**
-   - Mention the retrieval core (quantized ONNX CLIP ViT-B/32, embeddings-only index of Wikimedia Commons URLs) and briefly show `report/main.pdf`.
+---
+
+## Pre-Recording Warm-Up (Do BEFORE Hitting Record)
+
+1. Start the local server (100% CPU, zero HF ZeroGPU quota):
+   ```powershell
+   uv run python -m ir_search.app
+   ```
+2. Open **`http://127.0.0.1:7860`** in your browser.
+3. Run one throwaway search (`cute cat portrait`) so CLIP weights load into RAM once (avoids the one-time cold-start wait in your video — warm text queries run in ~15 ms, sketches in ~200–290 ms).
+4. Click **Clear**, then click **Browse Catalog** so the initial 12 COCO `val2017` thumbnails are showing.
+5. Start screen recording (**Win + G** → Record, or **OBS Studio**), 1080p recommended.
+
+---
+
+## Shot-by-Shot Script (Exact Clicks + Narration)
+
+### 1. Intro & Overview (`0:00 – 0:15`)
+- **Screen**: Browser showing `http://127.0.0.1:7860` with the initial 12 COCO thumbnails and collapsed **Multimodal Weights & Filters** accordion.
+- **Actions**: Slowly hover over the title header, then over the right-hand **Search Results** gallery.
+- **Say**:
+  > *"Hi, I'm Trinh Vo Nam Kiet, student ID 24125013. This is my interactive multimodal image search interface for the Information Retrieval assignment. It searches 5,000 COCO val2017 images in a single unified CLIP ViT-B/32 embedding space using text, reference image, freehand sketch, or any weighted combination."*
+
+### 2. Text Query & Result Inspection (`0:15 – 0:45`)
+- **Actions**:
+  1. Click the **Text Query** box.
+  2. Type: `baseball player swinging bat`
+  3. Click **Search** (or press **Enter**).
+  4. Wait for the 12 thumbnails to load; point to the status bar (`12 results in ... ms · Modalities: text (1.0) · Score: CLIP cosine`).
+  5. Click the **1st thumbnail** in the **Search Results** gallery.
+  6. Scroll slightly if needed to show the **Selected Result** panel (`Title`, `Category: coco`, `Cosine Similarity`, `Resolution`, `Source` links).
+- **Say**:
+  > *"First, let's run a text query for 'baseball player swinging bat'. Results return instantly in the gallery with cosine similarity scores. Clicking any thumbnail reveals its caption title, exact cosine similarity score, image resolution, and direct COCO and Flickr source links."*
+
+### 3. Second Text Query & Browsing Top-K (`0:45 – 1:05`)
+- **Actions**:
+  1. Click **Clear**.
+  2. Type: `cute cat portrait` into **Text Query**.
+  3. Click the **Multimodal Weights & Filters** accordion header to expand it.
+  4. Drag **Top-K Results** from `12` to `16`.
+  5. Click **Search**.
+  6. Scroll through the 4×4 gallery of cat results (notice the old **Selected Result** panel reset cleanly).
+- **Say**:
+  > *"Let's clear, search for 'cute cat portrait', and open Multimodal Weights and Filters to increase Top-K from 12 to 16. Notice the previous selection details clear automatically when a new query runs, and thumbnails load cleanly inside the scrollable gallery."*
+
+### 4. Freehand Sketch Query (`1:05 – 1:35`)
+- **Actions**:
+  1. Click **Clear**.
+  2. Click the **Sketch Canvas** tab.
+  3. Draw a simple **circle with two clock hands** inside the white canvas (using the default black brush).
+  4. Keep **Text Query** empty, and click **Search**.
+  5. Wait briefly (~200–300 ms encoding + thumbnail fetch); point to the status bar (`Modalities: sketch (0.8) · Score: CLIP cosine`).
+  6. Point out the retrieved clock images right at the top of the gallery.
+- **Say**:
+  > *"Next, let's search using only a freehand sketch. I'll draw a simple circle with two clock hands—no text at all. Our preprocessor flattens transparency onto white and crops tightly around the strokes into a square canvas, then encodes it directly with CLIP. Even with zero text, the top results are all clocks."*
+
+### 5. Combined Multimodal Query: Text + Sketch (`1:35 – 1:55`)
+- **Actions**:
+  1. Leave the clock sketch on the **Sketch Canvas**.
+  2. Click **Text Query** and type: `wall clock`
+  3. Expand **Multimodal Weights & Filters** (if collapsed).
+  4. Drag **Text Weight** to `1.0` and **Sketch Weight** to `0.8` (or nudge to `1.2` to show interactive control).
+  5. Click **Search**.
+  6. Point to the status bar (`Modalities: text (1.0), sketch (0.8) · Score: CLIP cosine`) and scroll briefly over the top clock matches.
+- **Say**:
+  > *"Finally, we can combine modalities. Keeping the clock sketch, I add the text 'wall clock' and adjust the weights inside the collapsible panel. Both embeddings are L2-normalized and fused directly in CLIP's shared 512-dimensional vector space—bringing wall clocks straight to the top."*
+
+### 6. Wrap-Up & Report (`1:55 – 2:10`)
+- **Actions**: Briefly switch to `README.md` or `report/main.pdf` (showing the architecture diagram + SBIR benchmark table + AI disclosure).
+- **Say**:
+  > *"All embeddings are stored offline on Hugging Face Hub with no raw images redistributed—only 6.6 megabytes total—and the full source code, quick-start instructions, benchmark report, and AI tool disclosure are included in my submission ZIP. Thanks for watching!"*
+
+---
+
+## After Recording
+
+1. Save the recording as **`demo.mp4`** in the project root (`c:\Users\ADMIN\Desktop\APCS\Term 7\IR\Assignment\demo.mp4`).
+2. Add `demo.mp4` into **`24125013.zip`** (or tell me and I'll repackage it for you!).
+3. Double-check `24125013.zip` contains: source code + `README.md`, `report/main.pdf`, and `demo.mp4` — then submit before **11:59 PM tonight (31 Dec 2026)**.
