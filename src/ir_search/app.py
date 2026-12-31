@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import os
 import time
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
@@ -52,23 +53,35 @@ def _extract_sketch_image(sketch: Any) -> Image.Image | None:
     return preprocess_sketch(rgb)
 
 
+_THUMB_CACHE: dict[str, Image.Image] = {}
+_ON_HF_SPACE = bool(os.environ.get("SPACE_ID"))
+
+
 def _fetch_thumbnail(item: dict) -> Image.Image | str:
-    """Fetch a thumbnail server-side so HTTPS pages avoid mixed-content blocks on COCO HTTP."""
-    for candidate in (item["url"], (item.get("page_url") or "").replace("http://", "https://")):
+    """Fetch a thumbnail server-side (used on HTTPS HF Spaces to avoid mixed-content blocks)."""
+    url = item["url"]
+    if url in _THUMB_CACHE:
+        return _THUMB_CACHE[url]
+    for candidate in (url, (item.get("page_url") or "").replace("http://", "https://")):
         if not candidate:
             continue
         try:
-            resp = requests.get(candidate, timeout=6)
+            resp = requests.get(candidate, timeout=3)
             if resp.status_code == 200 and len(resp.content) > 512:
-                return Image.open(io.BytesIO(resp.content)).convert("RGB")
+                img = Image.open(io.BytesIO(resp.content)).convert("RGB")
+                _THUMB_CACHE[url] = img
+                return img
         except Exception:
             continue
-    return item["url"]
+    return url
 
 
 def _load_gallery_items(pairs: list[tuple[dict, str]]) -> list[tuple[Image.Image | str, str]]:
     if not pairs:
         return []
+    # Return direct URLs locally so Gradio stops loading immediately and images stream in progressively
+    if not _ON_HF_SPACE:
+        return [(item["url"], caption) for item, caption in pairs]
     with ThreadPoolExecutor(max_workers=min(12, len(pairs))) as pool:
         images = list(pool.map(lambda p: _fetch_thumbnail(p[0]), pairs))
     return [(img, caption) for img, (_, caption) in zip(images, pairs)]
