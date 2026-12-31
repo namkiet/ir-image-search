@@ -3,6 +3,7 @@
 [![Live Demo on HF Spaces](https://img.shields.io/badge/Hugging%20Face-Live%20Space-blue)](https://huggingface.co/spaces/namkiett/ir-image-search)
 [![HF Dataset Index](https://img.shields.io/badge/HF%20Dataset-Full%20COCO%202017%20(123k)-yellow)](https://huggingface.co/datasets/namkiett/ir-coco-2017-full-clip)
 
+- **Video Demo**: **https://drive.google.com/file/d/1Hh5utQCxwhagoCK5gcdufOOsLcdz2vY7/view?usp=sharing**
 - **Live Public Demo**: **https://huggingface.co/spaces/namkiett/ir-image-search** (direct app: `https://namkiett-ir-image-search.hf.space`)
 - **Offline Index Dataset**: [`namkiett/ir-coco-2017-full-clip`](https://huggingface.co/datasets/namkiett/ir-coco-2017-full-clip) (**123,287 full COCO 2017 images**: `embeddings.npy` 126.25 MB + `metadata.json` 37.18 MB)
 - **Student**: Trinh Vo Nam Kiet (`24125013`) — Information Retrieval, APCS Term 7

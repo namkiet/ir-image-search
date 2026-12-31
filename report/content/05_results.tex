@@ -23,8 +23,6 @@ Learned zero-shot SBIR frameworks (\textbf{Sketch\_LVM}~\cite{sain2023clip}, \te
     \label{tab:sbir-compare}
 \end{table}
 
-\textbf{Forensic audit (why raw scores appear low):} We verified that both COCO instance and caption annotations share the \textbf{exact same 5,000-image order} (no alignment bug), and CLIP's \textbf{10-way zero-shot sketch classification accuracy is 74.0\%} on plain sketches (vs.\ 68.0\% with \texttt{MinFilter(3)}, which hurt \emph{clock} from 75\% to 25\%). Thus low P@10 reflects the genuine \textbf{sketch-to-photo modality gap} (sketch embeddings cluster away from cluttered RGB photos; text ceiling is 76.0\% vs.\ 12.7\% plain sketch P@10). DINOv2 beat CLIP on clean-sky \emph{airplane} (36\% vs.\ 8\%) but collapsed to 0--2\% on cluttered indoor/street classes; we therefore removed DINOv2 and \texttt{MinFilter(3)} completely.
-
 \subsection{Final System Benchmark (Measured on 123,287 Images)}
 Table~\ref{tab:final-bench} reports measured performance of the \textbf{final unified CLIP system} across all \textbf{123,287 COCO 2017 (\texttt{train+val}) images} on local CPU. Warm text queries complete in \textbf{22--27~ms} even at 24.7$\times$ the size of \texttt{val2017}.
 

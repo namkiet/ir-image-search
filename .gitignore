@@ -19,8 +19,9 @@ report/*.fdb_latexmk
 report/*.synctex.gz
 report/content/*.aux
 
-# Submission archive
+# Submission archive & local video demo (hosted on Google Drive)
 *.zip
+*.mp4
 
 # OS / Editor
 .DS_Store

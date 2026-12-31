@@ -10,6 +10,7 @@ OUTPUT_ZIP = ROOT / "24125013.zip"
 
 INCLUDE_PATHS = [
     "README.md",
+    "demo.mp4",
     "pyproject.toml",
     "uv.lock",
     "docs",
