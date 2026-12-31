@@ -18,7 +18,7 @@ Initially we prototyped a dual-backbone system pairing CLIP with DINOv2-small~\c
 
         \node[enc, right=0.8cm of img] (clip) {CLIP ViT-B/32\\Text \& Vision\\(512-d, L2-norm)};
         \node[fuse, right=0.65cm of clip] (fusion) {Weighted Sum\\+ L2-Norm\\$\mathbf{q} \in \mathbb{R}^{512}$};
-        \node[idx, right=0.65cm of fusion] (cos) {Cosine vs.\ $\mathbf{E}$\\(5k $\times$ 512, fp16)\\Top-$K$ Gallery};
+        \node[idx, right=0.65cm of fusion] (cos) {Cosine vs.\ $\mathbf{E}$\\(123k $\times$ 512, fp16)\\Top-$K$ Gallery};
 
         \draw[arr] (text.east) -- ++(0.32,0) |- ([yshift=0.52cm]clip.west);
         \draw[arr] (img.east) -- (clip.west);
@@ -43,5 +43,5 @@ Because all three modalities share CLIP's 512-d unit hypersphere, no cross-model
     M \subseteq \{\text{text}, \text{image}, \text{sketch}\}, \quad w_m > 0.
 \]
 
-\subsection{Offline Colab T4 Indexing and Thumbnail Serving}
-All 5,000 COCO \texttt{val2017} image embeddings were encoded on a single Google Colab Tesla T4 GPU (\texttt{fp16}, batch 128) in \textbf{86.0~s} and published to \url{https://huggingface.co/datasets/namkiett/ir-coco-val2017-clip} (\texttt{embeddings.npy}: 5.12~MB; \texttt{metadata.json}: 1.48~MB; zero raw images redistributed). Missing local files download automatically via \texttt{hf\_hub\_download}. To prevent HTTPS mixed-content certificate failures on \texttt{images.cocodataset.org} inside Hugging Face Spaces, the backend fetches the top-$K$ thumbnails concurrently (\texttt{ThreadPoolExecutor}) and serves them as RGB images.
+\subsection{Offline Kaggle 2$\times$ T4 Indexing and Thumbnail Serving}
+All 123,287 COCO 2017 (\texttt{train2017} + \texttt{val2017}) image embeddings were encoded on \textbf{Kaggle 2$\times$ Tesla T4 GPUs} (\texttt{DataParallel}, \texttt{fp16}, batch 256, checkpointed every 20 batches) and published to \url{https://huggingface.co/datasets/namkiett/ir-coco-2017-full-clip} (\texttt{embeddings.npy}: 126.25~MB; \texttt{metadata.json}: 37.18~MB; zero raw images redistributed). Missing local files download automatically once via \texttt{hf\_hub\_download}. Locally, direct HTTP URLs stream progressively into Gradio so the loading spinner clears immediately after search; on HTTPS Hugging Face Spaces, thumbnails are fetched and cached server-side (\texttt{ThreadPoolExecutor}) to avoid mixed-content errors.

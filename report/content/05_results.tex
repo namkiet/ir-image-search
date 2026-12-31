@@ -25,27 +25,27 @@ Learned zero-shot SBIR frameworks (\textbf{Sketch\_LVM}~\cite{sain2023clip}, \te
 
 \textbf{Forensic audit (why raw scores appear low):} We verified that both COCO instance and caption annotations share the \textbf{exact same 5,000-image order} (no alignment bug), and CLIP's \textbf{10-way zero-shot sketch classification accuracy is 74.0\%} on plain sketches (vs.\ 68.0\% with \texttt{MinFilter(3)}, which hurt \emph{clock} from 75\% to 25\%). Thus low P@10 reflects the genuine \textbf{sketch-to-photo modality gap} (sketch embeddings cluster away from cluttered RGB photos; text ceiling is 76.0\% vs.\ 12.7\% plain sketch P@10). DINOv2 beat CLIP on clean-sky \emph{airplane} (36\% vs.\ 8\%) but collapsed to 0--2\% on cluttered indoor/street classes; we therefore removed DINOv2 and \texttt{MinFilter(3)} completely.
 
-\subsection{Final System Benchmark (Measured)}
-Table~\ref{tab:final-bench} reports measured latency and size of the \textbf{final unified CLIP system} across all \textbf{5,000 COCO \texttt{val2017} images} on local CPU. Colab T4 and local CPU scores matched to \textbf{4 decimal places} (\emph{``red sports car on road''}: \texttt{0.2806}, \texttt{0.2680}, \texttt{0.2593}).
+\subsection{Final System Benchmark (Measured on 123,287 Images)}
+Table~\ref{tab:final-bench} reports measured performance of the \textbf{final unified CLIP system} across all \textbf{123,287 COCO 2017 (\texttt{train+val}) images} on local CPU. Warm text queries complete in \textbf{22--27~ms} even at 24.7$\times$ the size of \texttt{val2017}.
 
 \begin{table}[H]
     \centering
     \small
     \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}X r r r@{}}
         \toprule
-        Workload (5,000 COCO \texttt{val2017} images) & Index Size & Cold Start & Warm CPU Latency \\
+        Workload (123,287 COCO 2017 images) & Index Size & Load Time & Warm CPU Latency \\
         \midrule
-        CLIP text search (\texttt{fp16}, $5000 \times 512$) & 5.12 MB & 9.08 s & 15 ms \\
-        CLIP sketch search (auto-cropped RGB) & 5.12 MB & 40.29 s & 289 ms \\
-        CLIP fused text + sketch query & 6.60 MB* & -- & 201 ms \\
+        CLIP text search (\texttt{fp16}, $123{,}287 \times 512$) & 126.25 MB & 20.1 s* & 22--27 ms \\
+        CLIP sketch search (auto-cropped RGB) & 126.25 MB & -- & $\sim$290 ms \\
+        Full index incl.\ \texttt{metadata.json} & 163.43 MB & -- & -- \\
         \bottomrule
     \end{tabularx}
-    \caption{Measured latency and storage of the final unified CLIP system (*~includes 1.48~MB \texttt{metadata.json}). Colab T4 offline index build time: 86.0~s.}
+    \caption{Measured latency and storage of the final unified CLIP system over full COCO 2017 (*~loading cached \texttt{fp16} matrix + JSON into RAM).}
     \label{tab:final-bench}
 \end{table}
 
 \subsection{Qualitative Results and Verification}
-All unit checks in \texttt{tests/test\_retrieval.py} pass (normalization, color-preserving tight-crop sketch preprocessing, fusion, and ranking). Table~\ref{tab:samples} lists exact top-1 scores from verified queries. Notably, on the exact same circle-and-hands clock sketch with \textbf{zero text}, unified CLIP returned \textbf{3/3 clocks at the top} (\texttt{0.7771}, \texttt{0.7678}, \texttt{0.7659}); fusing with \emph{``wall clock''} returned \textbf{5/5 clocks} (\texttt{0.6264}--\texttt{0.6099}). The live Hugging Face Space (\url{https://namkiett-ir-image-search.hf.space}) also passed verification with 12/12 HTTPS thumbnails (\texttt{HTTP 200}), example queries removed, and the weights accordion collapsed.
+All unit checks in \texttt{tests/test\_retrieval.py} pass. Table~\ref{tab:samples} lists exact top-1 cosine scores on the full 123,287-image COCO 2017 catalog, and the integrated browser verified header, progressive thumbnails, and \textbf{Selected Result} metadata panel cleanly.
 
 \begin{table}[H]
     \centering
@@ -54,19 +54,19 @@ All unit checks in \texttt{tests/test\_retrieval.py} pass (normalization, color-
         \toprule
         Query & Mode & Top-1 Result & Score \\
         \midrule
-        \emph{``cute cat portrait''} & CLIP text & Cat outside looking straight ahead & \texttt{0.2845} \\
-        \emph{``baseball player swinging bat''} & CLIP text & Man stands poised with a baseball bat & \texttt{0.3285} \\
-        \emph{``red sports car on road''} & CLIP text & Street filled with traffic next to a building & \texttt{0.2806} \\
-        Clock sketch (no text) & CLIP sketch & Large clock tower lit up at night (3/3 clocks) & \texttt{0.7771} \\
-        Clock sketch + \emph{``wall clock''} & CLIP fusion & Old wooden clock attached to the wall (5/5 clocks) & \texttt{0.6264} \\
+        \emph{``red sports car on road''} & CLIP text & Red car driving past a red fire hydrant & \texttt{0.3006} \\
+        \emph{``cute cat portrait''} & CLIP text & Cat looking intently into the camera & \texttt{0.2952} \\
+        \emph{``sunset over the ocean''} & CLIP text & Bird flies across the sky during a sunset & \texttt{0.2905} \\
+        Clock sketch (no text, \texttt{val2017}) & CLIP sketch & Large clock tower lit up at night (3/3 clocks) & \texttt{0.7771} \\
+        Clock sketch + \emph{``wall clock''} (\texttt{val2017}) & CLIP fusion & Old wooden clock attached to the wall (5/5 clocks) & \texttt{0.6264} \\
         \bottomrule
     \end{tabularx}
-    \caption{Exact top-1 cosine scores across all 5,000 COCO \texttt{val2017} images (unified CLIP ViT-B/32).}
+    \caption{Exact top-1 cosine scores (full COCO 2017 text queries; \texttt{val2017} sketch checks).}
     \label{tab:samples}
 \end{table}
 
 \begin{figure}[H]
     \centering
     \includegraphics[width=0.58\linewidth]{figures/ui_screenshot.png}
-    \caption{Earlier integrated browser screenshot demonstrating the Gradio Sketchpad and result gallery layout (captured before removing DINOv2, hiding example chips, and collapsing the weights accordion).}
+    \caption{Integrated browser verification of the final unified CLIP interface searching all 123,287 COCO 2017 images for \emph{``red sports car on road''}.}
 \end{figure}
