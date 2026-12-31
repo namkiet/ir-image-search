@@ -7,7 +7,7 @@
 - **Student**: Trinh Vo Nam Kiet (`24125013`)
 - **GitHub Repository**: `https://github.com/namkiet/ir-image-search` (public)
 - **Live HF Space Demo**: `https://huggingface.co/spaces/namkiett/ir-image-search` (`https://namkiett-ir-image-search.hf.space`)
-- **HF Index Repository**: `https://huggingface.co/datasets/namkiett/ir-coco-val2017-clip` (public)
+- **HF Index Repository**: `https://huggingface.co/datasets/namkiett/ir-coco-2017-full-clip` (public, 123,287 full COCO 2017 images)
 
 ## 1. Final Architecture Decisions
 
@@ -16,8 +16,8 @@
 | Unified Backbone | **PyTorch `openai/clip-vit-base-patch32`** (`transformers` `CLIPModel` + `CLIPProcessor`) | Single shared 512-d vector space for text, reference photos, AND sketches; exact 4-decimal match between Colab T4 and local CPU. |
 | Sketch Retrieval | **Zero-shot CLIP on tightly cropped, color-preserving square sketch** (no `MinFilter(3)`) | Benchmarked 4 zero-training SBIR methods (200 *Quick, Draw!* × 5,000 COCO `val2017`): CLIP beat DINOv2-small + Canny by **5.2× mAP@100 (`3.73%` vs `0.72%`)** and **2.2× P@10 (`12.0%` vs `5.4%`)** with **0 MB extra model/index**; removing `MinFilter(3)` improved CLIP sketch classification from `68.0%` → `74.0%`. DINOv2 was removed completely. |
 | Multimodal Fusion | **L2-normalized weighted sum** in CLIP space | Direct cosine similarity across text, image, and sketch — no scale mismatch. |
-| Dataset & Index | **COCO `val2017` (5,000 images)**, **embeddings-only** (`embeddings.npy`: 5.12 MB `fp16` + `metadata.json`: 1.48 MB = **6.60 MB total**) | Official public CDN URLs, no bundled JPEGs, hosted publicly on HF Hub with auto-download fallback. |
-| Offline Indexing | **Google Colab CLI (`colab run --gpu T4`)** — 86.0 s | Fast GPU encoding; HF token stays local. |
+| Dataset & Index | **Full COCO 2017 (`train+val`, 123,287 images)**, **embeddings-only** (`embeddings.npy`: 126.25 MB `fp16` + `metadata.json`: 37.18 MB = **163.43 MB total**) | Hosted publicly on HF Hub (`namkiett/ir-coco-2017-full-clip`) and auto-downloaded once so repo & ZIP stay tiny (~1 MB). |
+| Offline Indexing | **Kaggle 2× T4 GPU** running resumable `notebooks/kaggle_build_full_coco_index.ipynb` | Frequent ETA logging + HF checkpoint sync/resume every 20 batches. |
 | App Stack | **Gradio** pure-Python UI managed with **`uv`** (Python 3.12) | Single command to run, built-in `Sketchpad`, `Gallery`, collapsed weights accordion, server-side HTTPS thumbnail fetching. |
 | Report | **LaTeX** (`report/main.tex` importing `report/content/*.tex`), compiled to `report/main.pdf` | Modular academic report format. |
 
